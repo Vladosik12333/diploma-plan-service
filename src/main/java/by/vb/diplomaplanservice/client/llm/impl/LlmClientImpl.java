@@ -6,20 +6,34 @@ import by.vb.diplomaplanservice.entity.enums.LlmCallType;
 import by.vb.diplomaplanservice.entity.enums.LlmProvider;
 import by.vb.diplomaplanservice.exception.LlmException;
 import by.vb.diplomaplanservice.service.LlmJournalService;
+import com.networknt.schema.Error;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.ChatClient.EntityParamSpec;
 import org.springframework.ai.chat.client.ResponseEntity;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.converter.BeanOutputConverter;
+import org.springframework.ai.util.JacksonUtils;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class LlmClientImpl implements LlmClient {
+	private static final JsonMapper JSON_MAPPER = JacksonUtils.getDefaultJsonMapper();
+	private static final SchemaRegistry SCHEMA_REGISTRY =
+			SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
+
 	private final Map<LlmProvider, ChatClient> chatClients;
 	private final Map<LlmProvider, String> chatModelNames;
 	private final LlmJournalService llmJournalService;
@@ -36,12 +50,19 @@ public class LlmClientImpl implements LlmClient {
 		try {
 			final ResponseEntity<ChatResponse, T> response = chatClients.get(provider).prompt(prompt)
 					.call()
-					.responseEntity(responseType);
+					.responseEntity(responseType, EntityParamSpec::validateSchema);
 
 			chatResponse = response.response();
 
 			if (response.entity() == null) {
 				throw new LlmException(provider, type, provider + " returned an empty " + type + " response");
+			}
+
+			final List<Error> errors = validate(chatResponse, responseType);
+
+			if (!errors.isEmpty()) {
+				throw new LlmException(provider, type, provider + " returned an invalid " + type + " response: "
+						+ errors.stream().map(Error::getMessage).collect(Collectors.joining("; ")));
 			}
 
 			status = LlmCallStatus.SUCCESS;
@@ -62,6 +83,13 @@ public class LlmClientImpl implements LlmClient {
 	@Override
 	public String model(final LlmProvider provider) {
 		return chatModelNames.get(provider);
+	}
+
+	private List<Error> validate(final ChatResponse chatResponse, final Class<?> responseType) {
+		final Schema schema = SCHEMA_REGISTRY.getSchema(
+				JSON_MAPPER.readTree(new BeanOutputConverter<>(responseType).getJsonSchema()));
+
+		return schema.validate(JSON_MAPPER.readTree(chatResponse.getResult().getOutput().getText()));
 	}
 
 	private void journal(final Long planId, final LlmCallType type, final LlmProvider provider,

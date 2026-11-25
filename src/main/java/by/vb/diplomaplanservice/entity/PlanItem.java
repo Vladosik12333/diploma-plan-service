@@ -1,6 +1,5 @@
 package by.vb.diplomaplanservice.entity;
 
-import by.vb.diplomaplanservice.entity.enums.PlanItemIssue;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -13,14 +12,16 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "plan_items")
 @Getter
 @Setter
 @NoArgsConstructor
-@EqualsAndHashCode(exclude = "planVariant")
-@ToString(exclude = "planVariant")
+@EqualsAndHashCode(exclude = {"planVariant", "place", "issues"})
+@ToString(exclude = {"planVariant", "place", "issues"})
 public class PlanItem {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,25 +31,15 @@ public class PlanItem {
 	@JoinColumn(name = "plan_variant_id", nullable = false)
 	private PlanVariant planVariant;
 
-	@Column(name = "google_place_id")
-	private String googlePlaceId;
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "plan_place_id", nullable = false)
+	private PlanPlace place;
 
 	@Column(name = "day_date", nullable = false)
 	private LocalDate dayDate;
 
 	@Column(nullable = false)
 	private Integer position;
-
-	@Column(nullable = false)
-	private String name;
-
-	@Column(length = 64)
-	private String category;
-
-	@Column(name = "estimated_duration_min")
-	private Integer estimatedDurationMin;
-
-	private Integer importance;
 
 	@Column(name = "start_time")
 	private LocalTime startTime;
@@ -59,10 +50,6 @@ public class PlanItem {
 	@Column(name = "estimated_cost")
 	private Integer estimatedCost;
 
-	@Enumerated(EnumType.STRING)
-	@Column(length = 30)
-	private PlanItemIssue issue;
-
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
@@ -70,4 +57,12 @@ public class PlanItem {
 	@UpdateTimestamp
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
+
+	@OneToMany(mappedBy = "planItem", cascade = CascadeType.ALL, orphanRemoval = true)
+	private List<PlanItemIssue> issues = new ArrayList<>();
+
+	public void addIssue(final PlanItemIssue issue) {
+		issue.setPlanItem(this);
+		issues.add(issue);
+	}
 }

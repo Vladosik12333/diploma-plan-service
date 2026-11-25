@@ -3,8 +3,8 @@ package by.vb.diplomaplanservice.service.impl;
 import by.vb.diplomaplanservice.dto.llm.response.LlmPlan;
 import by.vb.diplomaplanservice.entity.PlanVariant;
 import by.vb.diplomaplanservice.entity.enums.PlanVariantType;
-import by.vb.diplomaplanservice.repository.GeneratedPlanRepository;
 import by.vb.diplomaplanservice.repository.PlanVariantRepository;
+import by.vb.diplomaplanservice.service.GeneratedPlanService;
 import by.vb.diplomaplanservice.service.PlanItemService;
 import by.vb.diplomaplanservice.service.PlanVariantService;
 import lombok.RequiredArgsConstructor;
@@ -19,18 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlanVariantServiceImpl implements PlanVariantService {
 	private final PlanVariantRepository planVariantRepository;
 	private final PlanItemService planItemService;
-	private final GeneratedPlanRepository generatedPlanRepository;
+	private final GeneratedPlanService generatedPlanService;
 
 	@Override
 	@Transactional
 	public PlanVariant createInitial(final Long planId, final LlmPlan llmPlan) {
-		if (llmPlan.days() == null || llmPlan.days().isEmpty()) {
-			throw new IllegalStateException("Generated plan has no days");
-		}
-
 		final PlanVariant variant = new PlanVariant();
 
-		variant.setGeneratedPlan(generatedPlanRepository.getReferenceById(planId));
+		variant.setGeneratedPlan(generatedPlanService.getReference(planId));
 		variant.setType(PlanVariantType.INITIAL);
 
 		final PlanVariant saved = planVariantRepository.save(variant);

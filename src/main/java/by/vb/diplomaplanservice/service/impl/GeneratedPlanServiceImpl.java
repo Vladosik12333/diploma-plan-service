@@ -73,6 +73,11 @@ public class GeneratedPlanServiceImpl implements GeneratedPlanService {
 	}
 
 	@Override
+	public GeneratedPlan getReference(final Long planId) {
+		return generatedPlanRepository.getReferenceById(planId);
+	}
+
+	@Override
 	public List<GeneratedPlanSummaryResponse> getTripPlans(final Long tripId, final Long userId) {
 		final List<GeneratedPlan> plans = generatedPlanRepository.findAllByTripIdAndUserIdOrderByCreatedAtDesc(
 				tripId, userId);

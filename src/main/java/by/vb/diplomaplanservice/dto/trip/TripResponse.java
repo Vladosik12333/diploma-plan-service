@@ -6,7 +6,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record TripResponse(
 	Long id,
 	String title,
@@ -14,6 +13,8 @@ public record TripResponse(
 	LocalDate endDate,
 	BigDecimal budgetAmount,
 	String currency,
+	TravelMode travelMode,
+	Integer travelersCount,
 	TripLocationResponse location,
 	List<CategoryResponse> categories
 ) {
