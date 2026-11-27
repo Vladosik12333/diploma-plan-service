@@ -7,21 +7,21 @@ import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.client.AdvisorParams;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.openai.OpenAiChatModel;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.Map;
 
 @Configuration
+@EnableConfigurationProperties(LlmProperties.class)
 public class LlmConfig {
-	@Value("${llm.anthropic.effort}") String effort;
-
 	@Bean
 	public Map<LlmProvider, ChatClient> chatClients(final AnthropicChatModel anthropicChatModel,
-			final OpenAiChatModel openAiChatModel) {
+			final OpenAiChatModel openAiChatModel, final LlmProperties llmProperties) {
 		final ChatClient anthropicChatClient = ChatClient.builder(anthropicChatModel)
-				.defaultOptions(AnthropicChatOptions.builder().effort(OutputConfig.Effort.of(effort)))
+				.defaultOptions(AnthropicChatOptions.builder()
+						.effort(OutputConfig.Effort.of(llmProperties.anthropic().effort())))
 				.defaultAdvisors(AdvisorParams.ENABLE_NATIVE_STRUCTURED_OUTPUT)
 				.build();
 
@@ -32,13 +32,5 @@ public class LlmConfig {
 		return Map.of(
 				LlmProvider.ANTHROPIC, anthropicChatClient,
 				LlmProvider.OPENAI, openAiChatClient);
-	}
-
-	@Bean
-	public Map<LlmProvider, String> chatModelNames(final AnthropicChatModel anthropicChatModel,
-			final OpenAiChatModel openAiChatModel) {
-		return Map.of(
-				LlmProvider.ANTHROPIC, anthropicChatModel.getOptions().getModel(),
-				LlmProvider.OPENAI, openAiChatModel.getOptions().getModel());
 	}
 }

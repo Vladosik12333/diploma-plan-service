@@ -1,6 +1,5 @@
 package by.vb.diplomaplanservice.service.impl;
 
-import by.vb.diplomaplanservice.client.llm.LlmClient;
 import by.vb.diplomaplanservice.dto.GeneratePlanRequest;
 import by.vb.diplomaplanservice.dto.GeneratedPlanResponse;
 import by.vb.diplomaplanservice.dto.GeneratedPlanSummaryResponse;
@@ -29,13 +28,13 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class GeneratedPlanServiceImpl implements GeneratedPlanService {
 	private final GeneratedPlanRepository generatedPlanRepository;
-	private final LlmClient llmClient;
 	private final GeneratedPlanResponseMapper generatedPlanResponseMapper;
 	private final GeneratedPlanSummaryResponseMapper generatedPlanSummaryResponseMapper;
 
 	@Override
 	@Transactional
-	public GeneratedPlanSummaryResponse create(final Long userId, final GeneratePlanRequest request) {
+	public GeneratedPlanSummaryResponse create(final Long userId, final GeneratePlanRequest request,
+			final String model) {
 		final Long tripId = request.tripId();
 
 		if (generatedPlanRepository.existsByTripIdAndStatusNotIn(tripId, GenerationStatus.FINAL_STATUSES)) {
@@ -48,7 +47,7 @@ public class GeneratedPlanServiceImpl implements GeneratedPlanService {
 		plan.setProvider(request.provider());
 		plan.setUserId(userId);
 		plan.setStatus(GenerationStatus.PENDING);
-		plan.setModel(llmClient.model(request.provider()));
+		plan.setModel(model);
 
 		try {
 			final GeneratedPlan saved = generatedPlanRepository.save(plan);

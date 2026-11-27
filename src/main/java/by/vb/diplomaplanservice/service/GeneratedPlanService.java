@@ -9,7 +9,7 @@ import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
 import java.util.List;
 
 public interface GeneratedPlanService {
-	GeneratedPlanSummaryResponse create(Long userId, GeneratePlanRequest request);
+	GeneratedPlanSummaryResponse create(Long userId, GeneratePlanRequest request, String model);
 
 	void updateStatus(Long planId, GenerationStatus status);
 

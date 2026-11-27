@@ -1,8 +1,10 @@
 package by.vb.diplomaplanservice.client.llm;
 
 import by.vb.diplomaplanservice.dto.trip.TripResponse;
-import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.chat.messages.Message;
+
+import java.util.List;
 
 public interface PromptFactory {
-	Prompt planPrompt(TripResponse trip);
+	List<Message> planPrompt(TripResponse trip);
 }

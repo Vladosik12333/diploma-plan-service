@@ -2,7 +2,7 @@ package by.vb.diplomaplanservice.client.llm.impl;
 
 import by.vb.diplomaplanservice.client.llm.PromptFactory;
 import by.vb.diplomaplanservice.dto.trip.TripResponse;
-import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.chat.prompt.SystemPromptTemplate;
 import org.springframework.core.io.ClassPathResource;
@@ -21,7 +21,7 @@ public class PromptFactoryImpl implements PromptFactory {
 			new PromptTemplate(new ClassPathResource("prompts/plan-user.st"));
 
 	@Override
-	public Prompt planPrompt(final TripResponse trip) {
+	public List<Message> planPrompt(final TripResponse trip) {
 		final Map<String, Object> variables = new HashMap<>();
 
 		variables.put("title", trip.title());
@@ -39,6 +39,6 @@ public class PromptFactoryImpl implements PromptFactory {
 						"description", category.description()))
 				.toList());
 
-		return new Prompt(List.of(PLAN_SYSTEM_TEMPLATE.createMessage(), PLAN_USER_TEMPLATE.createMessage(variables)));
+		return List.of(PLAN_SYSTEM_TEMPLATE.createMessage(), PLAN_USER_TEMPLATE.createMessage(variables));
 	}
 }

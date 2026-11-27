@@ -2,6 +2,7 @@ package by.vb.diplomaplanservice.service.impl;
 
 import by.vb.diplomaplanservice.client.llm.LlmClient;
 import by.vb.diplomaplanservice.client.llm.PromptFactory;
+import by.vb.diplomaplanservice.constant.PlanConstants;
 import by.vb.diplomaplanservice.dto.llm.response.LlmPlan;
 import by.vb.diplomaplanservice.dto.trip.TripResponse;
 import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
@@ -27,19 +28,20 @@ public class PlanGenerationWorkerImpl implements PlanGenerationWorker {
 
 
 	@Override
-	@Async
-	public void generate(final Long planId, final TripResponse trip, final LlmProvider provider) {
+	@Async(PlanConstants.PLAN_GENERATION_EXECUTOR)
+	public void generate(final Long planId, final TripResponse trip, final LlmProvider provider,
+			final String model) {
 		try {
 			generatedPlanService.updateStatus(planId, GenerationStatus.GENERATING);
 
-			final LlmPlan llmPlan = llmClient.call(planId, LlmCallType.PLAN, provider, promptFactory.planPrompt(trip),
-					LlmPlan.class);
+			final LlmPlan llmPlan = llmClient.call(planId, LlmCallType.PLAN, provider, model,
+					promptFactory.planPrompt(trip), LlmPlan.class);
 
 			planVariantService.createInitial(planId, llmPlan);
 
 			generatedPlanService.updateStatus(planId, GenerationStatus.DONE);
 		} catch (final Exception e) {
-			log.error("Plan generation failed. planId={}, provider={}", planId, provider, e);
+			log.error("Plan generation failed. planId={}, provider={}, model={}", planId, provider, model, e);
 			generatedPlanService.updateStatus(planId, GenerationStatus.FAILED);
 		}
 	}

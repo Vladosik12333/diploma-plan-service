@@ -15,7 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ChatClient.EntityParamSpec;
 import org.springframework.ai.chat.client.ResponseEntity;
+import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.util.JacksonUtils;
@@ -35,20 +37,21 @@ public class LlmClientImpl implements LlmClient {
 			SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
 	private final Map<LlmProvider, ChatClient> chatClients;
-	private final Map<LlmProvider, String> chatModelNames;
 	private final LlmJournalService llmJournalService;
 
 	@Override
-	public <T> T call(final Long planId, final LlmCallType type, final LlmProvider provider, final Prompt prompt,
-			final Class<T> responseType) {
+	public <T> T call(final Long planId, final LlmCallType type, final LlmProvider provider, final String model,
+			final List<Message> messages, final Class<T> responseType) {
 		final long startedAt = System.currentTimeMillis();
+		final Prompt prompt = new Prompt(messages, ChatOptions.builder().model(model).build());
 
 		ChatResponse chatResponse = null;
 		LlmCallStatus status = LlmCallStatus.FAILED;
 		Exception error = null;
 
 		try {
-			final ResponseEntity<ChatResponse, T> response = chatClients.get(provider).prompt(prompt)
+			final ResponseEntity<ChatResponse, T> response = chatClients.get(provider)
+					.prompt(prompt)
 					.call()
 					.responseEntity(responseType, EntityParamSpec::validateSchema);
 
@@ -75,14 +78,9 @@ public class LlmClientImpl implements LlmClient {
 			error = e;
 			throw new LlmException(provider, type, provider + " " + type + " call failed", e);
 		} finally {
-			journal(planId, type, provider, prompt, chatResponse, status, System.currentTimeMillis() - startedAt,
-					error);
+			journal(planId, type, provider, model, prompt, chatResponse, status,
+					System.currentTimeMillis() - startedAt, error);
 		}
-	}
-
-	@Override
-	public String model(final LlmProvider provider) {
-		return chatModelNames.get(provider);
 	}
 
 	private List<Error> validate(final ChatResponse chatResponse, final Class<?> responseType) {
@@ -93,13 +91,14 @@ public class LlmClientImpl implements LlmClient {
 	}
 
 	private void journal(final Long planId, final LlmCallType type, final LlmProvider provider,
-			final Prompt prompt, final ChatResponse response, final LlmCallStatus status, final long durationMs,
+			final String model, final Prompt prompt, final ChatResponse response, final LlmCallStatus status, final long durationMs,
 			final Exception error) {
 		try {
-			llmJournalService.create(planId, type, provider, model(provider), prompt, response, status, durationMs,
+			llmJournalService.create(planId, type, provider, model, prompt, response, status, durationMs,
 					error);
 		} catch (final RuntimeException e) {
-			log.warn("Failed to save LLM journal entry. planId={}, type={}, provider={}", planId, type, provider, e);
+			log.warn("Failed to save LLM journal entry. planId={}, type={}, provider={}, model={}", planId, type,
+					provider, model, e);
 		}
 	}
 }
