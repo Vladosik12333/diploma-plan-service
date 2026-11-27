@@ -38,9 +38,6 @@ public class PlanItem {
 	@Column(name = "day_date", nullable = false)
 	private LocalDate dayDate;
 
-	@Column(nullable = false)
-	private Integer position;
-
 	@Column(name = "start_time")
 	private LocalTime startTime;
 

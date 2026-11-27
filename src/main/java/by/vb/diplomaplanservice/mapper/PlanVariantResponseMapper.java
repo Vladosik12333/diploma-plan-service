@@ -12,7 +12,8 @@ import java.util.Comparator;
 @RequiredArgsConstructor
 public class PlanVariantResponseMapper implements Mapper<PlanVariant, PlanVariantResponse> {
 	private static final Comparator<PlanItem> ITEM_ORDER = Comparator.comparing(PlanItem::getDayDate)
-			.thenComparing(PlanItem::getPosition);
+			.thenComparing(PlanItem::getStartTime, Comparator.nullsLast(Comparator.naturalOrder()))
+			.thenComparing(PlanItem::getId);
 
 	private final PlanItemResponseMapper planItemResponseMapper;
 	private final PlanReviewResponseMapper planReviewResponseMapper;

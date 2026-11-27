@@ -10,7 +10,6 @@ public record PlanItemResponse(
 	Long id,
 	Long placeId,
 	LocalDate dayDate,
-	Integer position,
 	String name,
 	String googlePlaceId,
 	Integer importance,

@@ -65,8 +65,10 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 - `plan_places`: one row per LLM-suggested place per plan, always newly created (no reuse across plans): name,
   `google_place_id`, importance. Owned by `generated_plan_id` so places cascade with the plan.
 - `plan_variants`: INITIAL and OPTIMIZED, both stored in full (unchanged OPTIMIZED rows are intended).
-- `plan_items`: schedule only: `plan_place_id`, day, position, start/end time, `estimated_cost` (optimizer may
-  change it). Duration is `end_time - start_time`, not stored.
+- `plan_items`: schedule only: `plan_place_id`, day, start/end time, `estimated_cost` (optimizer may change it).
+  Only the times are stored; everything else is derived: duration `end - start`, order by `start_time` (ties by
+  `id`), planned travel gap `next.start - prev.end`. Real travel time comes from routing at validation time and
+  is not stored (Google ToS). The LLM does not send duration or position either.
 - `plan_item_issues`: `(plan_item_id, type)`, filled by the same validator for both variants. No resolution column;
   moved/retimed/dropped are derived by joining variants on `plan_place_id`.
 - Not stored, by decision: place category (LLM guess; real types come from grounding), coordinates, address,

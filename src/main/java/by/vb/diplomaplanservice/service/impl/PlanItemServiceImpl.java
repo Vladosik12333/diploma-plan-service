@@ -44,7 +44,6 @@ public class PlanItemServiceImpl implements PlanItemService {
 
 			item.setPlace(planPlaceService.create(plan, llmItem));
 			item.setDayDate(llmPlanDay.date());
-			item.setPosition(items.size() + 1);
 			item.setStartTime(llmItem.startTime());
 			item.setEndTime(llmItem.endTime());
 			item.setEstimatedCost(llmItem.estimatedCost());

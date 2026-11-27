@@ -12,8 +12,8 @@ public class PlanItemResponseMapper implements Mapper<PlanItem, PlanItemResponse
 	public PlanItemResponse mapTo(final PlanItem entity) {
 		final PlanPlace place = entity.getPlace();
 
-		return new PlanItemResponse(entity.getId(), place.getId(), entity.getDayDate(), entity.getPosition(),
-				place.getName(), place.getGooglePlaceId(), place.getImportance(),
+		return new PlanItemResponse(entity.getId(), place.getId(), entity.getDayDate(), place.getName(),
+				place.getGooglePlaceId(), place.getImportance(),
 				entity.getStartTime(), entity.getEndTime(), entity.getEstimatedCost(),
 				entity.getIssues().stream().map(PlanItemIssue::getType).toList());
 	}

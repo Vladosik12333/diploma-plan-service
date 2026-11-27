@@ -8,4 +8,5 @@
     <include file="db/changelog/changes/003-create-llm-journal.sql"/>
     <include file="db/changelog/changes/004-normalize-places.sql"/>
     <include file="db/changelog/changes/005-split-plan-places.sql"/>
+    <include file="db/changelog/changes/006-drop-plan-item-position.sql"/>
 </databaseChangeLog>
