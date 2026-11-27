@@ -1,12 +1,15 @@
 package by.vb.diplomaplanservice.mapper;
 
+import by.vb.diplomaplanservice.dto.PlanItemResponse;
 import by.vb.diplomaplanservice.dto.PlanVariantResponse;
 import by.vb.diplomaplanservice.entity.PlanItem;
 import by.vb.diplomaplanservice.entity.PlanVariant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -20,8 +23,19 @@ public class PlanVariantResponseMapper implements Mapper<PlanVariant, PlanVarian
 
 	@Override
 	public PlanVariantResponse mapTo(final PlanVariant entity) {
-		return new PlanVariantResponse(entity.getId(), entity.getType(),
-				entity.getItems().stream().sorted(ITEM_ORDER).map(planItemResponseMapper::mapTo).toList(),
+		final List<PlanItem> items = entity.getItems().stream().sorted(ITEM_ORDER).toList();
+		final List<PlanItemResponse> itemResponses = new ArrayList<>();
+
+		for (int i = 0; i < items.size(); i++) {
+			final PlanItem item = items.get(i);
+			final PlanItem previous = i > 0 && items.get(i - 1).getDayDate().equals(item.getDayDate())
+					? items.get(i - 1)
+					: null;
+
+			itemResponses.add(planItemResponseMapper.mapTo(item, previous));
+		}
+
+		return new PlanVariantResponse(entity.getId(), entity.getType(), itemResponses,
 				entity.getReview() == null ? null : planReviewResponseMapper.mapTo(entity.getReview()));
 	}
 }

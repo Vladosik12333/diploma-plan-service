@@ -15,7 +15,8 @@ public record PlanItemResponse(
 	Integer importance,
 	LocalTime startTime,
 	LocalTime endTime,
-	Integer estimatedCost,
+	Integer durationMinutes,
+	Integer travelMinutes,
 	List<PlanItemIssueType> issues
 ) {
 }

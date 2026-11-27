@@ -53,11 +53,14 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   `LlmClient` only receives it and sets it per call via the `Prompt`'s `ChatOptions`,
   which Spring AI merges into the client defaults (effort, max tokens).
 - `client/llm`: `PromptFactory` renders `src/main/resources/prompts/*.st` (Spring AI `PromptTemplate`,
-  StringTemplate; records are not readable by ST, so pass `Map`s). `LlmClientImpl.call` sends the `Prompt`,
+  StringTemplate; pass plain values, render lists in Java: nested ST templates like
+  `{items:{i | ...}; separator=...}` fail Spring AI's variable validation). `LlmClientImpl.call` sends the `Prompt`,
   parses with `responseEntity(type, EntityParamSpec::validateSchema)`, re-validates the final JSON against the same
   schema (Spring's advisor does not throw when retries run out), throws `LlmException`, and journals in `finally`.
 - LLM response records (`dto/llm/response`) carry the rules as `@Schema`/`@ArraySchema` (Spring AI reads
   Swagger annotations, not Jakarta Validation). Services after the client trust the data: no silent coercion.
+  `LocalTime` fields use `@Schema(implementation = String.class, pattern = TIME_REGEX)`: the default
+  `format: time` means RFC 3339 with offset, and OpenAI strict mode then returns `12:30:00.000Z`.
 - `llm_journal` is for auditing only. Never use it for business logic. Retried attempts are not journaled (parked).
 
 ## Data model (decided)
@@ -65,14 +68,18 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 - `plan_places`: one row per LLM-suggested place per plan, always newly created (no reuse across plans): name,
   `google_place_id`, importance. Owned by `generated_plan_id` so places cascade with the plan.
 - `plan_variants`: INITIAL and OPTIMIZED, both stored in full (unchanged OPTIMIZED rows are intended).
-- `plan_items`: schedule only: `plan_place_id`, day, start/end time, `estimated_cost` (optimizer may change it).
+- `plan_items`: schedule only: `plan_place_id`, day, start/end time.
   Only the times are stored; everything else is derived: duration `end - start`, order by `start_time` (ties by
-  `id`), planned travel gap `next.start - prev.end`. Real travel time comes from routing at validation time and
+  `id`), planned travel gap `next.start - prev.end`. The API returns items sorted
+  (`PlanVariantResponseMapper`) with `durationMinutes` and `travelMinutes` (gap since the previous item of the same
+  day; null for the first one, negative on overlap) computed in `PlanItemResponseMapper`. Real travel time comes from routing at validation time and
   is not stored (Google ToS). The LLM does not send duration or position either.
 - `plan_item_issues`: `(plan_item_id, type)`, filled by the same validator for both variants. No resolution column;
   moved/retimed/dropped are derived by joining variants on `plan_place_id`.
 - Not stored, by decision: place category (LLM guess; real types come from grounding), coordinates, address,
-  opening hours, prices (Google Maps ToS allows storing only `place_id`).
+  opening hours, prices (Google Maps ToS allows storing only `place_id`). The LLM does not estimate costs either
+  (a guess); the budget rule and the optimizer use Places `priceLevel` read during grounding, never stored, and
+  treat places without it as unknown, not free. The prompt still asks the model to respect the budget.
 - Deliberate denormalization: `provider`/`model` as strings (immutable metadata, industry convention);
   `generated_plans.user_id` copied from the trip service (ownership never changes).
 - `plan_reviews` and the review domain stay, but the review is out of the generation flow for now.
@@ -82,10 +89,8 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 - Done: journaling, prompt templates, schema validation, `plan_places`/`plan_item_issues` split
   (migration `005-split-plan-places.sql`).
 - Next: grounding. Places Text Search with `"<name>, <city>, <country>"`, `locationBias` circle around the trip
-  location's GeoNames coordinates, field mask `places.id,places.location`, reject results outside the radius,
+  location's GeoNames coordinates, field mask `places.id,places.location,places.priceLevel`, reject results outside the radius,
   store only `id`; unresolved → `NOT_FOUND` issue. `TripLocationResponse` needs `latitude`/`longitude` added.
-- Known break: `diploma-client` still reads `estimatedDurationMin`, `issue` and `category` on plan items, and sorts
-  items by the removed `position` (`TripPlan.vue`).
 
 ## Plans
 

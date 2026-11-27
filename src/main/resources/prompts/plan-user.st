@@ -8,4 +8,4 @@ Getting around by: {travelMode}
 Budget for the trip: {budgetAmount} {currency}
 
 Travellers' interests:
-{categories:{category | - {category.name}: {category.description}}; separator="\n"}
+{categories}

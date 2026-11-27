@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class PromptFactoryImpl implements PromptFactory {
@@ -34,10 +34,8 @@ public class PromptFactoryImpl implements PromptFactory {
 		variables.put("travelMode", trip.travelMode().name().replace('_', ' '));
 		variables.put("travelersCount", trip.travelersCount());
 		variables.put("categories", trip.categories().stream()
-				.map(category -> Map.of(
-						"name", category.name(),
-						"description", category.description()))
-				.toList());
+				.map(category -> "- " + category.name() + ": " + category.description())
+				.collect(Collectors.joining("\n")));
 
 		return List.of(PLAN_SYSTEM_TEMPLATE.createMessage(), PLAN_USER_TEMPLATE.createMessage(variables));
 	}
