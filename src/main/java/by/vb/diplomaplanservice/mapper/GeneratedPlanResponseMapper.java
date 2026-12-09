@@ -13,10 +13,15 @@ public class GeneratedPlanResponseMapper implements Mapper<GeneratedPlan, Genera
 
 	@Override
 	public GeneratedPlanResponse mapTo(final GeneratedPlan entity) {
-		return new GeneratedPlanResponse(entity.getId(), entity.getTripId(), entity.getStatus(),
-				entity.getProvider(), entity.getModel(),
-				entity.findVariant(PlanVariantType.INITIAL).map(planVariantResponseMapper::mapTo).orElse(null),
-				entity.findVariant(PlanVariantType.OPTIMIZED).map(planVariantResponseMapper::mapTo).orElse(null),
-				entity.getCreatedAt());
+		return GeneratedPlanResponse.builder()
+				.id(entity.getId())
+				.tripId(entity.getTripId())
+				.status(entity.getStatus())
+				.provider(entity.getProvider())
+				.model(entity.getModel())
+				.initial(entity.getVariants().stream().filter(variant -> variant.getType() == PlanVariantType.INITIAL).findFirst().map(planVariantResponseMapper::mapTo).orElse(null))
+				.optimized(entity.getVariants().stream().filter(variant -> variant.getType() == PlanVariantType.OPTIMIZED).findFirst().map(planVariantResponseMapper::mapTo).orElse(null))
+				.createdAt(entity.getCreatedAt())
+				.build();
 	}
 }

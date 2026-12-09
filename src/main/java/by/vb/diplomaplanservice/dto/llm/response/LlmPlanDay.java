@@ -6,7 +6,9 @@ import io.swagger.v3.oas.annotations.media.ArraySchema;
 
 import java.time.LocalDate;
 import java.util.List;
+import lombok.Builder;
 
+@Builder
 public record LlmPlanDay(
 	@JsonPropertyDescription("Date in ISO format yyyy-MM-dd")
 	LocalDate date,

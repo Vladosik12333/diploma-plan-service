@@ -8,7 +8,13 @@ import org.springframework.stereotype.Component;
 public class GeneratedPlanSummaryResponseMapper implements Mapper<GeneratedPlan, GeneratedPlanSummaryResponse> {
 	@Override
 	public GeneratedPlanSummaryResponse mapTo(final GeneratedPlan entity) {
-		return new GeneratedPlanSummaryResponse(entity.getId(), entity.getTripId(), entity.getStatus(),
-				entity.getProvider(), entity.getModel(), entity.getCreatedAt());
+		return GeneratedPlanSummaryResponse.builder()
+				.id(entity.getId())
+				.tripId(entity.getTripId())
+				.status(entity.getStatus())
+				.provider(entity.getProvider())
+				.model(entity.getModel())
+				.createdAt(entity.getCreatedAt())
+				.build();
 	}
 }

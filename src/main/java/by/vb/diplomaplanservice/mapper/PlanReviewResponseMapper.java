@@ -8,8 +8,16 @@ import org.springframework.stereotype.Component;
 public class PlanReviewResponseMapper implements Mapper<PlanReview, PlanReviewResponse> {
 	@Override
 	public PlanReviewResponse mapTo(final PlanReview entity) {
-		return new PlanReviewResponse(entity.getProvider(), entity.getModel(), entity.getPreferenceFit(),
-				entity.getVariety(), entity.getPacing(), entity.getCoherence(), entity.getBudgetFit(),
-				entity.getOverallScore(), entity.getSummary());
+		return PlanReviewResponse.builder()
+				.provider(entity.getProvider())
+				.model(entity.getModel())
+				.preferenceFit(entity.getPreferenceFit())
+				.variety(entity.getVariety())
+				.pacing(entity.getPacing())
+				.coherence(entity.getCoherence())
+				.budgetFit(entity.getBudgetFit())
+				.overallScore(entity.getOverallScore())
+				.summary(entity.getSummary())
+				.build();
 	}
 }

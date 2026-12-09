@@ -19,12 +19,19 @@ public class PlanItemResponseMapper implements Mapper<PlanItem, PlanItemResponse
 	public PlanItemResponse mapTo(final PlanItem entity, final PlanItem previous) {
 		final PlanPlace place = entity.getPlace();
 
-		return new PlanItemResponse(entity.getId(), place.getId(), entity.getDayDate(), place.getName(),
-				place.getGooglePlaceId(), place.getImportance(),
-				entity.getStartTime(), entity.getEndTime(),
-				minutesBetween(entity.getStartTime(), entity.getEndTime()),
-				previous == null ? null : minutesBetween(previous.getEndTime(), entity.getStartTime()),
-				entity.getIssues().stream().map(PlanItemIssue::getType).toList());
+		return PlanItemResponse.builder()
+				.id(entity.getId())
+				.placeId(place.getId())
+				.dayDate(entity.getDayDate())
+				.name(place.getName())
+				.googlePlaceId(place.getGooglePlaceId())
+				.importance(place.getImportance())
+				.startTime(entity.getStartTime())
+				.endTime(entity.getEndTime())
+				.durationMinutes(minutesBetween(entity.getStartTime(), entity.getEndTime()))
+				.travelMinutes(previous == null ? null : minutesBetween(previous.getEndTime(), entity.getStartTime()))
+				.issues(entity.getIssues().stream().map(PlanItemIssue::getType).toList())
+				.build();
 	}
 
 	private static Integer minutesBetween(final LocalTime from, final LocalTime to) {

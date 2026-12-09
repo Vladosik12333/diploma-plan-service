@@ -5,7 +5,9 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalTime;
+import lombok.Builder;
 
+@Builder
 public record LlmPlanItem(
 	@JsonPropertyDescription("Official name of a real, existing place, as it appears on Google Maps")
 	@Schema(minLength = PlanConstants.PLACE_NAME_MIN_LENGTH, maxLength = PlanConstants.PLACE_NAME_MAX_LENGTH, pattern = PlanConstants.NOT_BLANK_PATTERN)

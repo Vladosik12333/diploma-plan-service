@@ -5,7 +5,9 @@ import by.vb.diplomaplanservice.entity.enums.PlanItemIssueType;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import lombok.Builder;
 
+@Builder
 public record PlanItemResponse(
 	Long id,
 	Long placeId,

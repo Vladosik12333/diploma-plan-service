@@ -35,7 +35,11 @@ public class PlanVariantResponseMapper implements Mapper<PlanVariant, PlanVarian
 			itemResponses.add(planItemResponseMapper.mapTo(item, previous));
 		}
 
-		return new PlanVariantResponse(entity.getId(), entity.getType(), itemResponses,
-				entity.getReview() == null ? null : planReviewResponseMapper.mapTo(entity.getReview()));
+		return PlanVariantResponse.builder()
+				.id(entity.getId())
+				.type(entity.getType())
+				.items(itemResponses)
+				.review(entity.getReview() == null ? null : planReviewResponseMapper.mapTo(entity.getReview()))
+				.build();
 	}
 }

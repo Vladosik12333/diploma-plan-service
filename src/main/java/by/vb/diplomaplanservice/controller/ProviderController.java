@@ -26,9 +26,10 @@ public class ProviderController {
 	@ApiResponse(responseCode = "200", description = "Providers returned")
 	public BasicResponse<List<ProviderResponse>> getProviders() {
 		final List<ProviderResponse> providers = llmProperties.generation().entrySet().stream()
-				.map(entry -> new ProviderResponse(entry.getKey(), entry.getValue()))
+ 				.map(entry -> ProviderResponse.builder().provider(entry.getKey()).model(entry.getValue()).build())
 				.toList();
 
-		return new BasicResponse<>(providers, StringUtils.EMPTY, true);
+		return BasicResponse.<List<ProviderResponse>>builder()
+				.data(providers).message(StringUtils.EMPTY).success(true).build();
 	}
 }

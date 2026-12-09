@@ -100,6 +100,6 @@ public class GlobalExceptionHandler {
 	}
 
 	private ResponseEntity<BasicResponse<Void>> error(final HttpStatus status, final String message) {
-		return ResponseEntity.status(status).body(new BasicResponse<>(null, message, false));
+		return ResponseEntity.status(status).body(BasicResponse.<Void>builder().data(null).message(message).success(false).build());
 	}
 }

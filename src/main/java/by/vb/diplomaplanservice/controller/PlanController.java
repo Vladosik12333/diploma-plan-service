@@ -53,8 +53,8 @@ public class PlanController {
 			final Long userId, @Valid @RequestBody final GeneratePlanRequest request
 	) {
 		log.info("Received plan generation request. userId={}, request={}", userId, request);
-		return new BasicResponse<>(planGenerationService.start(userId, request), StringUtils.EMPTY,
-				true);
+		return BasicResponse.<GeneratedPlanSummaryResponse>builder()
+				.data(planGenerationService.start(userId, request)).message(StringUtils.EMPTY).success(true).build();
 	}
 
 	@GetMapping
@@ -69,7 +69,8 @@ public class PlanController {
 			final Long userId
 	) {
 		log.info("Received trip plans request. tripId={}, userId={}", tripId, userId);
-		return new BasicResponse<>(generatedPlanService.getTripPlans(tripId, userId), StringUtils.EMPTY, true);
+		return BasicResponse.<List<GeneratedPlanSummaryResponse>>builder()
+				.data(generatedPlanService.getTripPlans(tripId, userId)).message(StringUtils.EMPTY).success(true).build();
 	}
 
 	@GetMapping("/{planId}")
@@ -85,6 +86,7 @@ public class PlanController {
 			final Long userId
 	) {
 		log.info("Received plan details request. planId={}, userId={}", planId, userId);
-		return new BasicResponse<>(generatedPlanService.getPlan(planId, userId), StringUtils.EMPTY, true);
+		return BasicResponse.<GeneratedPlanResponse>builder()
+				.data(generatedPlanService.getPlan(planId, userId)).message(StringUtils.EMPTY).success(true).build();
 	}
 }

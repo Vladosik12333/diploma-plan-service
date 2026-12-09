@@ -2,7 +2,6 @@ package by.vb.diplomaplanservice.entity;
 
 import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
 import by.vb.diplomaplanservice.entity.enums.LlmProvider;
-import by.vb.diplomaplanservice.entity.enums.PlanVariantType;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -15,7 +14,6 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 @Entity
 @Table(name = "generated_plans")
@@ -56,13 +54,4 @@ public class GeneratedPlan {
 
 	@OneToMany(mappedBy = "generatedPlan", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<PlanVariant> variants = new ArrayList<>();
-
-	public void addVariant(final PlanVariant variant) {
-		variant.setGeneratedPlan(this);
-		variants.add(variant);
-	}
-
-	public Optional<PlanVariant> findVariant(final PlanVariantType type) {
-		return variants.stream().filter(variant -> variant.getType() == type).findFirst();
-	}
 }
