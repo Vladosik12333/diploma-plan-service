@@ -72,9 +72,9 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   Only the times are stored; everything else is derived: duration `end - start`, order by `start_time` (ties by
   `id`), planned travel gap `next.start - prev.end`. The API returns items sorted
   (`PlanVariantResponseMapper`) with `durationMinutes` and `travelMinutes` (gap since the previous item of the same
-  day; null for the first one, negative on overlap) computed in `PlanItemResponseMapper`. Real travel time comes from routing at validation time and
+  day; null for the first one, negative on overlap) computed in `PlanItemResponseMapper`. Real travel time comes from routing in the optimizer and
   is not stored (Google ToS). The LLM does not send duration or position either.
-- `plan_item_issues`: `(plan_item_id, type)`, filled by the same validator for both variants. No resolution column;
+- `plan_item_issues`: `(plan_item_id, type)`, filled by the optimizer's rules for both variants. No resolution column;
   moved/retimed/dropped are derived by joining variants on `plan_place_id`.
 - Not stored, by decision: place category (LLM guess; real types come from grounding), coordinates, address,
   opening hours, prices (Google Maps ToS allows storing only `place_id`). The LLM does not estimate costs either
@@ -88,19 +88,26 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 
 - Done: journaling, prompt templates, schema validation, `plan_places`/`plan_item_issues` split
   (migration `005-split-plan-places.sql`).
-- Next: grounding. Places Text Search with `"<name>, <city>, <country>"`, `locationBias` circle around the trip
-  location's GeoNames coordinates, field mask `places.id,places.location,places.priceLevel`, reject results outside the radius,
-  store only `id`; unresolved → `NOT_FOUND` issue. `TripLocationResponse` needs `latitude`/`longitude` added.
+- Next: step 2 of Plans.
 
 ## Plans
 
+The roadmap of the whole project (all four repos) lives here only. Each item is high-level; the details are
+decided when it is implemented. The thesis compares the LLM draft (INITIAL) with the optimized plan (OPTIMIZED);
+only the automatic pipeline is measured. A failure after the INITIAL variant is saved must not fail the plan: it
+finishes as `DONE` without the failed part.
+
 1. Done: provider/model per stage and the dedicated plan generation executor (see Architecture).
-2. Implement grounding (see above) and the optimizer: validator for cross-field rules (dates, overlaps, opening
-   hours, travel time) writing `plan_item_issues` for both variants, then the OPTIMIZED variant (retime, reorder,
-   drop; no new places).
-3. Implement the review stage (scores per variant in `plan_reviews`, ideally a different provider than the
-   generator) and a bounded loop: review → regenerate with the review feedback → review again. A failure in a
-   later stage (optimizer, review, regeneration) must not cancel the whole plan: keep what was already produced
-   (at least the INITIAL variant) and finish as `DONE` without the failed part. Only a failed generation of the
-   INITIAL variant makes the plan `FAILED`.
-4. Tests and evals at the end (see `../diploma-gateway/CLAUDE.md` plans).
+2. Trip input: remove the budget (cannot be fact-checked) and add meals per day (trip-service, here, client).
+3. Grounding: resolve the LLM's places to real-world data (Google Places).
+4. Optimizer: fact-checks the INITIAL variant via rules against the grounded data, records the issues and builds
+   the OPTIMIZED variant with minimal changes.
+5. Review: LLM-as-judge scoring the variants; non-blocking, no regeneration loop.
+6. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals.
+7. Another LLM provider.
+8. Prompt versioning on generated plans.
+9. Unit tests and evals in this repo; charts for the thesis from the eval results.
+10. Client: plans UI redesign (INITIAL vs OPTIMIZED, issues, scores, revise) and a map with the optimized route.
+11. Auth service: authentication via the gateway. No user features (trip members, sharing) for now.
+12. Notifications service with Kafka: emails on plan events.
+13. Infrastructure.

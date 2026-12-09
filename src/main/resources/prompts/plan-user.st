@@ -5,7 +5,7 @@ Destination: {city}, {country}
 Dates: {startDate} to {endDate}
 Travellers: {travelersCount}
 Getting around by: {travelMode}
-Budget for the trip: {budgetAmount} {currency}
+Meals per day: {mealsPerDay}
 
 Travellers' interests:
 {categories}

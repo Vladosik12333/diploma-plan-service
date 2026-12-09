@@ -29,8 +29,7 @@ public class PromptFactoryImpl implements PromptFactory {
 		variables.put("country", trip.location().country());
 		variables.put("startDate", trip.startDate());
 		variables.put("endDate", trip.endDate());
-		variables.put("budgetAmount", trip.budgetAmount().toPlainString());
-		variables.put("currency", trip.currency());
+		variables.put("mealsPerDay", trip.mealsPerDay());
 		variables.put("travelMode", trip.travelMode().name().replace('_', ' '));
 		variables.put("travelersCount", trip.travelersCount());
 		variables.put("categories", trip.categories().stream()
