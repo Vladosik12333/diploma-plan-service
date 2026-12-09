@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -39,7 +40,7 @@ public class PlanVariantResponseMapper implements Mapper<PlanVariant, PlanVarian
 				.id(entity.getId())
 				.type(entity.getType())
 				.items(itemResponses)
-				.review(entity.getReview() == null ? null : planReviewResponseMapper.mapTo(entity.getReview()))
+				.review(Optional.of(entity.getReview()).map(planReviewResponseMapper::mapTo).orElse(null))
 				.build();
 	}
 }

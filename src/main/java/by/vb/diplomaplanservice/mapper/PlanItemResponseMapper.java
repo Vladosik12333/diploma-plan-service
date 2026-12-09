@@ -2,15 +2,18 @@ package by.vb.diplomaplanservice.mapper;
 
 import by.vb.diplomaplanservice.dto.PlanItemResponse;
 import by.vb.diplomaplanservice.entity.PlanItem;
-import by.vb.diplomaplanservice.entity.PlanItemIssue;
 import by.vb.diplomaplanservice.entity.PlanPlace;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.LocalTime;
+import java.util.Optional;
 
 @Component
+@RequiredArgsConstructor
 public class PlanItemResponseMapper implements Mapper<PlanItem, PlanItemResponse> {
+	private final PlanItemIssueMapper planItemIssueMapper;
 	@Override
 	public PlanItemResponse mapTo(final PlanItem entity) {
 		return mapTo(entity, null);
@@ -29,8 +32,8 @@ public class PlanItemResponseMapper implements Mapper<PlanItem, PlanItemResponse
 				.startTime(entity.getStartTime())
 				.endTime(entity.getEndTime())
 				.durationMinutes(minutesBetween(entity.getStartTime(), entity.getEndTime()))
-				.travelMinutes(previous == null ? null : minutesBetween(previous.getEndTime(), entity.getStartTime()))
-				.issues(entity.getIssues().stream().map(PlanItemIssue::getType).toList())
+				.travelMinutes(Optional.of(previous).map(p -> minutesBetween(p.getEndTime(), entity.getStartTime())).orElse(null))
+				.issues(entity.getIssues().stream().map(planItemIssueMapper::mapTo).toList())
 				.build();
 	}
 
