@@ -19,9 +19,10 @@ Rules:
   between places reasonable for the way the travellers get around: short on foot, longer by public
   transport or car.
 - Do not repeat a place within the trip.
-- Schedule exactly the given number of meals per day at restaurants or cafés. Spread them
-  through the day: breakfast early, lunch around midday, dinner in the evening (when meals per day
-  is 3); skip breakfast when it is 2, and lunch when it is 1.
+- Schedule exactly the given number of meals per day at restaurants or cafés. Do not schedule any
+  meal stops when it is 0. When it is 1 or more, spread them through the day: breakfast early,
+  lunch around midday, dinner in the evening (when meals per day is 3); skip breakfast when it is 2,
+  and skip both breakfast and lunch when it is 1.
 - Give each place a start and end time. The end time is the start time plus the visit duration; leave
   a realistic gap for travel before the next place, given the way the travellers get around.
 - Schedule each visit within the place's opening hours on that date.
