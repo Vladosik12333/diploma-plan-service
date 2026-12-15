@@ -65,8 +65,10 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 
 ## Data model (decided)
 
-- `plan_places`: one row per LLM-suggested place per plan, always newly created (no reuse across plans): name,
-  `google_place_id`, importance. Owned by `generated_plan_id` so places cascade with the plan.
+- `plan_places`: one row per place per plan, always newly created (no reuse across plans): name,
+  `google_place_id`, importance, `source` (`LLM` = suggested by the LLM; `SEARCH` = substitute from Google Places,
+  importance `SUBSTITUTE_IMPORTANCE` = 2, not in any variant until the scheduler picks it). Owned by
+  `generated_plan_id` so places cascade with the plan.
 - `plan_variants`: INITIAL and OPTIMIZED, both stored in full (unchanged OPTIMIZED rows are intended).
 - `plan_items`: schedule only: `plan_place_id`, day, start/end time.
   Only the times are stored; everything else is derived: duration `end - start`, order by `start_time` (ties by
@@ -100,11 +102,19 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 - Step 4 redesigned after Google Research's "Optimizing LLM-based trip planning": checks only detect issues, a
   final scheduler builds OPTIMIZED from the usable INITIAL items plus search substitutes (per-day subset
   scheduling, then swaps across days; score = similarity to INITIAL + feasibility + importance).
-- Step 4a written, not run yet: checks. `PlanOptimizationService.optimize(initialPlan, groundedPlaces)` builds an
-  `OptimizationContext` (`dto`: grounded places by `plan_place_id`, INITIAL items in `ITEM_ORDER`, issues), runs
-  the chain (`service/OptimizationHandler`, Refactoring.Guru-style CoR: static `link`, each handler returns
-  `handleNext`; subclasses in `service/impl/optimization`, linked in `PlanOptimizationServiceImpl`) and saves the
-  issues on the INITIAL items. Handlers never change items. `context.items()` is a mutable copy of the INITIAL item
+- Step 4 written, not run yet. Worker order: INITIAL → grounding → substitutes →
+  `PlanOptimizationService.optimize(initialPlan, groundedPlaces, substitutes, travelMode)` → `DONE`. `optimize`
+  builds an `OptimizationContext` (`dto`: grounded places by `plan_place_id`, substitutes, trip travel mode,
+  working `items` in `ITEM_ORDER`, issues; only what the checks use), runs the check chain (`service/OptimizationHandler`, Refactoring.Guru-style CoR: static
+  `link`, each handler returns `handleNext`; subclasses in `service/impl/optimization`, linked in
+  `PlanOptimizationServiceImpl`), then the scheduler (`service/PlanScheduler.schedule(initialItems, issues,
+  groundedPlaces, substitutes, travelMode)`, Strategy, see 4d; it does not get the context, which belongs to the
+  checks; the full INITIAL list is passed because the checks remove FATAL items from `context.items()` and the
+  scheduler needs their slots), and saves the
+  issues on the INITIAL items and the scheduled items as OPTIMIZED (`PlanVariantService.create(planId, items)`,
+  cascade), all in one transaction. Design for the thesis: CoR for
+  the fact-checking rules, Strategy for the scheduling algorithm.
+- 4a checks. Handlers never change items. `context.items()` is a mutable copy of the INITIAL item
   list (not `variant.getItems()`): FATAL checks record their issue and remove the item from it, so later checks
   only see usable items and each item gets one issue; FIXABLE checks only record. At the end it holds the usable
   items, the scheduler's input. Issues are keyed by item (plain `HashMap`: the
@@ -116,32 +126,58 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   4. `CLOSED_AT_VISIT_TIME` (FIXABLE): outside the weekday's `regularOpeningHours`. No hours → not checked.
      Holidays are not considered by decision (Google gives exceptions only for the next 7 days); a thesis
      limitation.
-  No OPTIMIZED variant is created until 4d. Kept for 4d: `PlanVariantService.create(planId, items)` (adds unsaved
-  items and saves them by cascade) and `PlanItem.toBuilder()` (copies place, day, times only).
+  5. `NOT_ENOUGH_TRAVEL_TIME` (FIXABLE): the gap since the previous usable item of the day is shorter than the
+     travel time between them (`putIfAbsent`: a `CLOSED_AT_VISIT_TIME` item keeps that issue). A place without a
+     location counts as 0 travel minutes, so only a real overlap is flagged.
+  "No hours = open" and "no location = 0 travel minutes" live in the utils (`OpeningHoursUtils`, `TravelTimeUtils`
+  take a `Place`), not in the callers.
+  The opening-hours check is shared with the scheduler: `util/OpeningHoursUtils.openRanges(hours, date)` (Guava
+  `RangeSet`; adjacent periods merge) and `isOpen(hours, date, start, end)` = `openRanges(...).encloses(...)`.
 - INITIAL: `PlanVariantService.create(planId, llmPlan)` gets unsaved items from
   `PlanItemService.buildItems(planId, llmPlan)` (each place via `PlanPlaceService.create(planId, name,
   importance)`), adds them with `variant.addItem` and saves them by cascade, in one transaction.
-- Worker: grounding/optimizer failures currently fail the whole plan (`FAILED`), against the Plans rule below;
-  the user will review it later.
-- Next: 4b substitutes (open: per trip category search or "similar places near the unusable one"; they need
-  `plan_places` rows with a `source` and an importance), 4c Routes API travel-time matrix (also enables a
-  `NOT_ENOUGH_TRAVEL_TIME` FIXABLE check), 4d scheduler (open: greedy v1 or subset DP + day swaps from the start).
+- 4b substitutes, category search only (decided; no nearby search, so they don't
+  depend on the issues and are fetched before the chain). `PlaceGroundingService.findSubstitutes(planId, trip,
+  knownPlaces)`: one Text Search per trip category (`"<category> in <city>, <country>"`,
+  `SUBSTITUTES_PER_CATEGORY` = 5, same bias circle). `PlaceGroundingService` works only with Google data and
+  knows nothing about issues. Candidates already grounded in the plan (`knownPlaces`) or found twice are skipped;
+  the rest are saved as `plan_places` (`source = SEARCH`, `PlanPlaceService.create(planId, name, googlePlaceId)`,
+  migration `008-add-plan-place-source.sql`) and returned as `Map<PlanPlace, Place>` (saved entity → Google data).
+  Runs for every plan, also without unusable items.
+- 4c travel times are estimated, not fetched (decided: the Routes API was tried and removed as too heavy:
+  matrix limits, substitutes, costs). `util/TravelTimeUtils.estimateMinutes(from, to, travelMode)`: geodesic
+  distance (GeographicLib `Geodesic.WGS84`) × `TRAVEL_DETOUR_FACTOR` 1.3 ÷ speed per mode (constants in
+  `PlanConstants`). Computed where needed from the context's travel mode (`NotEnoughTravelTimeHandler`, the
+  scheduler). Places without a location get no travel time. A thesis limitation (straight-line estimate); real
+  Routes times may be used later for evaluation only.
+- 4d scheduler: own greedy `service/impl/PlanSchedulerImpl` (decided: Timefold Solver was tried and removed as
+  too much code). Walks the INITIAL items in `ITEM_ORDER`: no issue → copied (`PlanItem.toBuilder()`,
+  place/day/times only); FIXABLE → moved, same day and duration, to the start nearest the planned one inside the
+  free time, computed with Guava `RangeSet<LocalTime>` (explicit `guava` 33.6.0-jre, same as the transitive one):
+  the place's open ranges that day (`OpeningHoursUtils.openRanges`; no hours = whole day), cut to
+  `DAY_START`–`DAY_END` (06:00–23:00), minus every other INITIAL item of that day widened by the estimated travel
+  time to and from it; the planned start is clamped into each free range long enough and the nearest wins.
+  FATAL, or FIXABLE that cannot be
+  moved → replaced in the same slot by the unused substitute open at that time with the shortest estimated travel
+  time from the dropped place (first one if no location); otherwise dropped. Decisions are local, in item order
+  (no shifting of other items to make room). Deterministic.
 
 ## Plans
 
 The roadmap of the whole project (all four repos) lives here only. Each item is high-level; the details are
 decided when it is implemented. The thesis compares the LLM draft (INITIAL) with the optimized plan (OPTIMIZED);
-only the automatic pipeline is measured. A failure after the INITIAL variant is saved must not fail the plan: it
-finishes as `DONE` without the failed part.
+only the automatic pipeline is measured. Any failure in the pipeline, also after the INITIAL variant is saved
+(grounding, checks), marks the plan `FAILED` (by decision); the saved INITIAL variant stays.
 
 1. Done: provider/model per stage and the dedicated plan generation executor (see Architecture).
 2. Done: Trip input: budget removed, meals per day added (trip-service, here, client).
 3. Done: Grounding: resolve the LLM's places to real-world data (Google Places).
-4. Optimizer (approach of Google Research's "Optimizing LLM-based trip planning"):
-   a. Checks: fact-check INITIAL against the grounded data, record issues with severity (written, see above).
-   b. Substitutes: retrieve alternative places from Google Places for unusable items.
-   c. Travel times: Routes API matrix between a day's places.
-   d. Scheduler: build OPTIMIZED from usable INITIAL items and substitutes, as close to INITIAL as possible.
+4. Done (not run yet): Optimizer (approach of Google Research's "Optimizing LLM-based trip planning"):
+   a. Checks: fact-check INITIAL against the grounded data, record issues with severity.
+   b. Substitutes: retrieve alternative places from Google Places.
+   c. Travel times: estimated from distance and travel mode (no Routes API).
+   d. Scheduler: build OPTIMIZED from usable INITIAL items and substitutes, as close to INITIAL as possible
+      (own greedy scheduler).
 5. Review: LLM-as-judge scoring the variants; non-blocking, no regeneration loop. Drop or replace `budgetFit`
    (`PlanReview`, the review schema, client `plans.ts`): there is no budget any more.
 6. Another LLM provider.

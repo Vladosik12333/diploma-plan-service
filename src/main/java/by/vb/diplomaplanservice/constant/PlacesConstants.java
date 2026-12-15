@@ -11,4 +11,6 @@ public final class PlacesConstants {
 	public static final int SEARCH_MAX_RESULTS = 1;
 	public static final double SEARCH_RADIUS_METERS = 20_000;
 	public static final String SEARCH_TEMPLATE = "%s, %s, %s";
+	public static final String CATEGORY_SEARCH_TEMPLATE = "%s in %s, %s";
+	public static final int SUBSTITUTES_PER_CATEGORY = 5;
 }

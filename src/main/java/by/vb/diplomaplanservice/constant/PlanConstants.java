@@ -3,6 +3,7 @@ package by.vb.diplomaplanservice.constant;
 import by.vb.diplomaplanservice.entity.PlanItem;
 import lombok.experimental.UtilityClass;
 
+import java.time.LocalTime;
 import java.util.Comparator;
 
 @UtilityClass
@@ -12,6 +13,14 @@ public final class PlanConstants {
 			.thenComparing(PlanItem::getId);
 	public static final String MIN_IMPORTANCE = "1";
 	public static final String MAX_IMPORTANCE = "5";
+	public static final int SUBSTITUTE_IMPORTANCE = 2;
+	public static final LocalTime DAY_START = LocalTime.of(8, 0);
+	public static final LocalTime DAY_END = LocalTime.of(20, 0);
+	public static final double TRAVEL_DETOUR_FACTOR = 1.3;
+	public static final double WALK_SPEED_KMH = 4.5;
+	public static final double TRANSIT_SPEED_KMH = 30;
+	public static final int TRANSIT_WAIT_MINUTES = 10;
+	public static final double CAR_SPEED_KMH = 40;
 	public static final int PLACE_NAME_MIN_LENGTH = 1;
 	public static final int PLACE_NAME_MAX_LENGTH = 255;
 	public static final int MIN_PLAN_DAYS = 1;

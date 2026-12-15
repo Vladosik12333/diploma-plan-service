@@ -5,6 +5,7 @@ import by.vb.diplomaplanservice.client.llm.PromptFactory;
 import by.vb.diplomaplanservice.constant.PlanConstants;
 import by.vb.diplomaplanservice.dto.llm.response.LlmPlan;
 import by.vb.diplomaplanservice.dto.trip.TripResponse;
+import by.vb.diplomaplanservice.entity.PlanPlace;
 import by.vb.diplomaplanservice.entity.PlanVariant;
 import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
 import by.vb.diplomaplanservice.entity.enums.LlmCallType;
@@ -53,7 +54,10 @@ public class PlanGenerationWorkerImpl implements PlanGenerationWorker {
 
 			final Map<Long, Place> groundedPlaces = placeGroundingService.ground(trip.location(), initial);
 
-			planOptimizationService.optimize(initial, groundedPlaces);
+			final Map<PlanPlace, Place> substitutes = placeGroundingService.findSubstitutes(planId, trip,
+					groundedPlaces.values());
+
+			planOptimizationService.optimize(initial, groundedPlaces, substitutes, trip.travelMode());
 
 			generatedPlanService.updateStatus(planId, GenerationStatus.DONE);
 

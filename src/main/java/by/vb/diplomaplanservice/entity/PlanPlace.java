@@ -1,5 +1,6 @@
 package by.vb.diplomaplanservice.entity;
 
+import by.vb.diplomaplanservice.entity.enums.PlanPlaceSource;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -34,6 +35,10 @@ public class PlanPlace {
 	private String googlePlaceId;
 
 	private Integer importance;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private PlanPlaceSource source;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
