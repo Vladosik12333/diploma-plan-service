@@ -9,13 +9,11 @@ import by.vb.diplomaplanservice.entity.enums.PlanItemIssueType;
 import by.vb.diplomaplanservice.service.PlanScheduler;
 import by.vb.diplomaplanservice.util.OpeningHoursUtils;
 import by.vb.diplomaplanservice.util.TravelTimeUtils;
-import com.google.common.collect.Range;
-import com.google.common.collect.RangeSet;
-import com.google.common.collect.TreeRangeSet;
 import com.google.maps.places.v1.Place;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -23,95 +21,80 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Component
 public class PlanSchedulerImpl implements PlanScheduler {
 	@Override
-	public List<PlanItem> schedule(
-			final List<PlanItem> initialItems, final Map<PlanItem, PlanItemIssueType> issues,
+	public List<PlanItem> schedule(final List<PlanItem> initialItems, final Map<PlanItem, PlanItemIssueType> issues,
 			final Map<Long, Place> groundedPlaces, final Map<PlanPlace, Place> substitutes,
-			final TravelMode travelMode
-	) {
+			final TravelMode travelMode) {
 		final Map<PlanPlace, Place> available = new LinkedHashMap<>(substitutes);
 		final List<PlanItem> scheduled = new ArrayList<>();
+		final Map<LocalDate, List<PlanItem>> days = initialItems.stream()
+				.collect(Collectors.groupingBy(PlanItem::getDayDate, LinkedHashMap::new, Collectors.toList()));
 
-		for (final PlanItem item : initialItems) {
-			final PlanItemIssueType issue = issues.get(item);
+		for (final List<PlanItem> dayItems : days.values()) {
+			LocalTime cursor = PlanConstants.DAY_START;
+			Place previous = null;
 
-			if (issue == null) {
-				scheduled.add(item.toBuilder().build());
-				continue;
-			}
+			for (final PlanItem item : dayItems) {
+				final PlanItemIssueType issue = issues.get(item);
+				final Place place = groundedPlaces.get(item.getPlace().getId());
+				final Map<PlanPlace, Place> candidates = new LinkedHashMap<>();
 
-			final Place place = groundedPlaces.get(item.getPlace().getId());
-
-			if (issue.getSeverity() == PlanItemIssueSeverity.FIXABLE) {
-				final Duration duration = Duration.between(item.getStartTime(), item.getEndTime());
-				final RangeSet<LocalTime> free = TreeRangeSet.create(
-						OpeningHoursUtils.openRanges(place, item.getDayDate()));
-
-				free.remove(Range.lessThan(PlanConstants.DAY_START));
-				free.remove(Range.greaterThan(PlanConstants.DAY_END));
-
-				for (final PlanItem other : initialItems) {
-					if (other == item || !other.getDayDate().equals(item.getDayDate())) {
-						continue;
-					}
-
-					final Place otherPlace = groundedPlaces.get(other.getPlace().getId());
-					final LocalTime busyFrom = other.getStartTime()
-							.minusMinutes(
-									TravelTimeUtils.estimateMinutes(place, otherPlace, travelMode));
-					final LocalTime busyTo = other.getEndTime()
-							.plusMinutes(
-									TravelTimeUtils.estimateMinutes(otherPlace, place, travelMode));
-
-					free.remove(Range.open(
-							busyFrom.isAfter(other.getStartTime()) ? LocalTime.MIN : busyFrom,
-							busyTo.isBefore(other.getEndTime()) ? LocalTime.MAX : busyTo));
+				if (issue == null || issue.getSeverity() == PlanItemIssueSeverity.FIXABLE) {
+					candidates.put(item.getPlace(), place);
 				}
 
-				final Optional<LocalTime> start = free.asRanges()
-						.stream()
-						.filter(range -> Duration.between(range.lowerEndpoint(),
-								range.upperEndpoint()).compareTo(duration) >= 0)
-						.map(range -> {
-							final LocalTime latest = range.upperEndpoint().minus(duration);
-
-							return item.getStartTime().isBefore(range.lowerEndpoint()) ?
-									range.lowerEndpoint() :
-									item.getStartTime().isAfter(latest) ? latest :
-											item.getStartTime();
-						})
-						.min(Comparator.comparing(
-								candidate -> Duration.between(candidate, item.getStartTime())
-										.abs()));
-
-				start.ifPresent(localTime -> scheduled.add(item.toBuilder()
-						.startTime(localTime)
-						.endTime(localTime.plus(duration))
-						.build()));
-			} else {
 				available.entrySet()
 						.stream()
-						.filter(candidate -> OpeningHoursUtils.isOpen(candidate.getValue(),
-								item.getDayDate(), item.getStartTime(), item.getEndTime()))
-						.min(Comparator.comparingInt(
-								candidate -> TravelTimeUtils.estimateMinutes(place,
-										candidate.getValue(), travelMode)))
-						.map(Map.Entry::getKey)
-						.ifPresent(substitute -> {
-							available.remove(substitute);
-							scheduled.add(PlanItem.builder()
-									.place(substitute)
-									.dayDate(item.getDayDate())
-									.startTime(item.getStartTime())
-									.endTime(item.getEndTime())
-									.build());
-						});
+						.sorted(Comparator.comparingInt(entry -> TravelTimeUtils.estimateMinutes(place,
+								entry.getValue(), travelMode)))
+						.forEach(entry -> candidates.put(entry.getKey(), entry.getValue()));
+
+				for (final Map.Entry<PlanPlace, Place> candidate : candidates.entrySet()) {
+					final Optional<LocalTime> start = fit(candidate.getValue(), item, cursor, previous, travelMode);
+
+					if (start.isPresent()) {
+						available.remove(candidate.getKey());
+						scheduled.add(item.toBuilder()
+								.place(candidate.getKey())
+								.startTime(start.get())
+								.endTime(start.get().plus(Duration.between(item.getStartTime(), item.getEndTime())))
+								.build());
+						cursor = scheduled.getLast().getEndTime();
+						previous = candidate.getValue();
+						break;
+					}
+				}
 			}
 		}
 
 		return scheduled;
+	}
+
+	private Optional<LocalTime> fit(final Place place, final PlanItem item, final LocalTime cursor,
+			final Place previous, final TravelMode travelMode) {
+		final Duration duration = Duration.between(item.getStartTime(), item.getEndTime());
+		final LocalTime earliest = cursor.plusMinutes(TravelTimeUtils.estimateMinutes(previous, place, travelMode));
+		final LocalTime base = item.getStartTime().isBefore(earliest) ? earliest : item.getStartTime();
+
+		if (earliest.isBefore(cursor)) {
+			return Optional.empty();
+		}
+
+		for (long offset = 0; offset <= Duration.between(earliest, PlanConstants.DAY_END).toMinutes();
+				offset += PlanConstants.SCHEDULE_STEP_MINUTES) {
+			for (final LocalTime start : List.of(base.plusMinutes(offset), base.minusMinutes(offset))) {
+				if (!start.isBefore(earliest)
+						&& Duration.between(start, PlanConstants.DAY_END).compareTo(duration) >= 0
+						&& OpeningHoursUtils.isOpen(place, item.getDayDate(), start, start.plus(duration))) {
+					return Optional.of(start);
+				}
+			}
+		}
+
+		return Optional.empty();
 	}
 }

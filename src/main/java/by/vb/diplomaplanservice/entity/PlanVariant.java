@@ -52,9 +52,4 @@ public class PlanVariant {
 		item.setPlanVariant(this);
 		items.add(item);
 	}
-
-	public void attachReview(final PlanReview review) {
-		review.setPlanVariant(this);
-		this.review = review;
-	}
 }

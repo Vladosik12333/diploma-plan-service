@@ -11,4 +11,5 @@
     <include file="db/changelog/changes/006-drop-plan-item-position.sql"/>
     <include file="db/changelog/changes/007-drop-plan-item-estimated-cost.sql"/>
     <include file="db/changelog/changes/008-add-plan-place-source.sql"/>
+    <include file="db/changelog/changes/009-replace-plan-reviews.sql"/>
 </databaseChangeLog>

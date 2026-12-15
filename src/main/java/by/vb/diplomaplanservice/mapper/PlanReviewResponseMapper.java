@@ -15,9 +15,7 @@ public class PlanReviewResponseMapper implements Mapper<PlanReview, PlanReviewRe
 				.variety(entity.getVariety())
 				.pacing(entity.getPacing())
 				.coherence(entity.getCoherence())
-				.budgetFit(entity.getBudgetFit())
-				.overallScore(entity.getOverallScore())
-				.summary(entity.getSummary())
+				.overall(entity.getOverall())
 				.build();
 	}
 }

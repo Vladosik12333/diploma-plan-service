@@ -49,6 +49,12 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   (`GET /v1/providers` lists the enabled providers with their models). The enum lists providers the code supports,
   config says which are enabled and with which model. The reviewer is fixed in config (`llm.review.*`) so review
   scores stay comparable across plans.
+  Models (decided): generators are matched by tier: `gpt-6-luna` vs `claude-haiku-5-5` (each provider's
+  smallest model, same price $0.1/$0.5 per MTok; cheap for many eval runs, weaker drafts leave the optimizer
+  something to fix), same reasoning effort (`medium`). Reviewer OpenAI `gpt-6.2-sol`: stronger than both
+  generators and not one of them (self-preference bias); OpenAI because the review schema needs it (see
+  `plan_reviews`). Anthropic generation fails the same way (`LlmPlanItem` uses `minimum`/`maximum`,
+  `minLength`/`maxLength`); removing Anthropic and multi-provider support is planned (open).
   `LlmProperties` (`llm.*`) holds both. The caller resolves the model once (`start` for generation) and passes it down;
   `LlmClient` only receives it and sets it per call via the `Prompt`'s `ChatOptions`,
   which Spring AI merges into the client defaults (effort, max tokens).
@@ -84,7 +90,24 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   (a guess).
 - Deliberate denormalization: `provider`/`model` as strings (immutable metadata, industry convention);
   `generated_plans.user_id` copied from the trip service (ownership never changes).
-- `plan_reviews` and the review domain stay, but the review is out of the generation flow for now.
+- `plan_reviews`: one LLM-as-judge review per variant (step 5), both filled from one call. Purpose: score each
+  plan as the travellers would actually experience it (a plan whose visits cannot happen is not a good plan),
+  on interests, variety, pacing, coherence, overall. After OPTIMIZED the worker goes `REVIEWING` and the fixed
+  reviewer (`llm.review.*`, OpenAI `gpt-6.2-sol`, not the generator: self-preference bias) gets, in one call,
+  the trip and both plans, labelled "Optimized plan" (first) and "Initial plan" (not blind, by decision), one line
+  per stop (date, times, name). INITIAL items carry their issue type as a mark (`[CLOSED_AT_VISIT_TIME]`,
+  rendered in `PromptFactoryImpl` from `item.getIssues()`, filled in memory by `PlanItemIssueService.create`;
+  the wording of each type is a legend in `review-system.st`, not in Java); the judge treats them as visits that cannot happen and does not look for
+  other problems. Not sent, by decision: Google data (ToS; the issue marks carry our own conclusions),
+  unused substitutes (substitutes are judged by name only, a limitation). It scores both plans 1–5 (no summary,
+  by decision) on `preferenceFit`, `variety`, `pacing`, `coherence`, `overall` (`LlmPlanReview` with `optimized`
+  and `initial` `LlmPlanScores`; the worker saves each with `PlanReviewService.create(variant, provider, model, scores)`). The two
+  fields share one type, so the schema uses `$ref`; they have no `@JsonPropertyDescription` because OpenAI
+  rejects keywords next to `$ref`. The nested shape relies on OpenAI: Anthropic structured outputs reject it (no `$defs` via Spring AI, no
+  `minimum`/`maximum`/`minLength`/`maxLength`). Tried and dropped: separate calls per variant, pairwise
+  A/B/TIE with a swapped call, blind A/B in one call without issue marks (scored the "richer" but infeasible
+  INITIAL higher). Part of the pipeline: a failed review marks the plan `FAILED` (by decision; both variants
+  stay saved). Table replaced in migration `009`.
 
 ## Where it's parked
 
@@ -131,8 +154,8 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
      location counts as 0 travel minutes, so only a real overlap is flagged.
   "No hours = open" and "no location = 0 travel minutes" live in the utils (`OpeningHoursUtils`, `TravelTimeUtils`
   take a `Place`), not in the callers.
-  The opening-hours check is shared with the scheduler: `util/OpeningHoursUtils.openRanges(hours, date)` (Guava
-  `RangeSet`; adjacent periods merge) and `isOpen(hours, date, start, end)` = `openRanges(...).encloses(...)`.
+  The opening-hours check is shared with the scheduler: `util/OpeningHoursUtils.isOpen(place, date, start, end)`
+  (plain `java.time`; one period must cover the whole visit).
 - INITIAL: `PlanVariantService.create(planId, llmPlan)` gets unsaved items from
   `PlanItemService.buildItems(planId, llmPlan)` (each place via `PlanPlaceService.create(planId, name,
   importance)`), adds them with `variant.addItem` and saves them by cascade, in one transaction.
@@ -150,41 +173,42 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   `PlanConstants`). Computed where needed from the context's travel mode (`NotEnoughTravelTimeHandler`, the
   scheduler). Places without a location get no travel time. A thesis limitation (straight-line estimate); real
   Routes times may be used later for evaluation only.
-- 4d scheduler: own greedy `service/impl/PlanSchedulerImpl` (decided: Timefold Solver was tried and removed as
-  too much code). Walks the INITIAL items in `ITEM_ORDER`: no issue → copied (`PlanItem.toBuilder()`,
-  place/day/times only); FIXABLE → moved, same day and duration, to the start nearest the planned one inside the
-  free time, computed with Guava `RangeSet<LocalTime>` (explicit `guava` 33.6.0-jre, same as the transitive one):
-  the place's open ranges that day (`OpeningHoursUtils.openRanges`; no hours = whole day), cut to
-  `DAY_START`–`DAY_END` (06:00–23:00), minus every other INITIAL item of that day widened by the estimated travel
-  time to and from it; the planned start is clamped into each free range long enough and the nearest wins.
-  FATAL, or FIXABLE that cannot be
-  moved → replaced in the same slot by the unused substitute open at that time with the shortest estimated travel
-  time from the dropped place (first one if no location); otherwise dropped. Decisions are local, in item order
-  (no shifting of other items to make room). Deterministic.
+- 4d scheduler: `service/impl/PlanSchedulerImpl`, own code, no library (decided after trying and removing
+  Timefold Solver twice, Choco Solver and a Guava `RangeSet` variant: too much code or too hard to read; also tried:
+  pinning items without issues, which could not make room). One pass per day over the INITIAL items in order,
+  with a time cursor (end of the last placed stop; starts at `DAY_START`). Per item the candidates are the item
+  itself (if it has no issue or a FIXABLE one) and then the unused substitutes (nearest to its place first); the
+  first candidate that fits takes the slot. Fits = the start nearest the INITIAL start (searched both ways in
+  `SCHEDULE_STEP_MINUTES` = 5) that is not before cursor + estimated travel time from the previous stop, ends by
+  `DAY_END` and is within the place's opening hours. Otherwise the item is dropped. Items without issues keep
+  their time unless an earlier change pushes them later. Limitations: items outside `DAY_START`–`DAY_END`
+  (08:00–20:00) are moved or dropped even without an issue (the prompt allows them; open), items never change
+  day or order, earlier items win.
 
 ## Plans
 
 The roadmap of the whole project (all four repos) lives here only. Each item is high-level; the details are
 decided when it is implemented. The thesis compares the LLM draft (INITIAL) with the optimized plan (OPTIMIZED);
 only the automatic pipeline is measured. Any failure in the pipeline, also after the INITIAL variant is saved
-(grounding, checks), marks the plan `FAILED` (by decision); the saved INITIAL variant stays.
+(grounding, checks, review), marks the plan `FAILED` (by decision); the saved variants stay.
 
 1. Done: provider/model per stage and the dedicated plan generation executor (see Architecture).
 2. Done: Trip input: budget removed, meals per day added (trip-service, here, client).
 3. Done: Grounding: resolve the LLM's places to real-world data (Google Places).
-4. Done (not run yet): Optimizer (approach of Google Research's "Optimizing LLM-based trip planning"):
+4. Done: Optimizer (approach of Google Research's "Optimizing LLM-based trip planning"):
    a. Checks: fact-check INITIAL against the grounded data, record issues with severity.
    b. Substitutes: retrieve alternative places from Google Places.
    c. Travel times: estimated from distance and travel mode (no Routes API).
    d. Scheduler: build OPTIMIZED from usable INITIAL items and substitutes, as close to INITIAL as possible
       (own greedy scheduler).
-5. Review: LLM-as-judge scoring the variants; non-blocking, no regeneration loop. Drop or replace `budgetFit`
-   (`PlanReview`, the review schema, client `plans.ts`): there is no budget any more.
-6. Another LLM provider.
-7. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals.
-8. Prompt versioning on generated plans.
-9. Unit tests and evals in this repo; charts for the thesis from the eval results.
-10. Client: plans UI redesign (INITIAL vs OPTIMIZED, issues, scores, revise) and a map with the optimized route.
+5. Done: Review: LLM-as-judge scoring the variants; part of the pipeline (failure → `FAILED`), no regeneration
+   loop; `budgetFit` dropped.
+6. Done: Another LLM provider.
+7. Finish the optimization step and its UI (the open gaps of step 4; client: INITIAL vs OPTIMIZED, issues,
+   scores).
+8. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals.
+9. Prompt versioning on generated plans.
+10. Unit tests and evals in this repo; charts for the thesis from the eval results.
 11. Auth service: authentication via the gateway. No user features (trip members, sharing) for now.
 12. Notifications service with Kafka: emails on plan events.
 13. Infrastructure.

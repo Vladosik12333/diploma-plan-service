@@ -15,7 +15,6 @@ public record TripResponse(
 		LocalDate endDate,
 		Integer mealsPerDay,
 		TravelMode travelMode,
-		Integer travelersCount,
 		TripLocationResponse location,
 		List<CategoryResponse> categories
 ) {

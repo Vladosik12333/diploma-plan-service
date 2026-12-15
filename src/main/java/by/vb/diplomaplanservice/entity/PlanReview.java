@@ -35,23 +35,20 @@ public class PlanReview {
 	@Column(nullable = false, length = 100)
 	private String model;
 
-	@Column(name = "preference_fit")
+	@Column(name = "preference_fit", nullable = false)
 	private Integer preferenceFit;
 
+	@Column(nullable = false)
 	private Integer variety;
 
+	@Column(nullable = false)
 	private Integer pacing;
 
+	@Column(nullable = false)
 	private Integer coherence;
 
-	@Column(name = "budget_fit")
-	private Integer budgetFit;
-
-	@Column(name = "overall_score")
-	private Integer overallScore;
-
-	@Column(length = 500)
-	private String summary;
+	@Column(nullable = false)
+	private Integer overall;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)

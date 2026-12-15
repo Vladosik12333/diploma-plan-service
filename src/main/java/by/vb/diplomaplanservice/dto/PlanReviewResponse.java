@@ -11,8 +11,6 @@ public record PlanReviewResponse(
 	Integer variety,
 	Integer pacing,
 	Integer coherence,
-	Integer budgetFit,
-	Integer overallScore,
-	String summary
+	Integer overall
 ) {
 }
