@@ -1,5 +1,6 @@
 package by.vb.diplomaplanservice.mapper;
 
+import by.vb.diplomaplanservice.constant.PlanConstants;
 import by.vb.diplomaplanservice.dto.PlanItemResponse;
 import by.vb.diplomaplanservice.dto.PlanVariantResponse;
 import by.vb.diplomaplanservice.entity.PlanItem;
@@ -8,23 +9,18 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
 public class PlanVariantResponseMapper implements Mapper<PlanVariant, PlanVariantResponse> {
-	private static final Comparator<PlanItem> ITEM_ORDER = Comparator.comparing(PlanItem::getDayDate)
-			.thenComparing(PlanItem::getStartTime, Comparator.nullsLast(Comparator.naturalOrder()))
-			.thenComparing(PlanItem::getId);
-
 	private final PlanItemResponseMapper planItemResponseMapper;
 	private final PlanReviewResponseMapper planReviewResponseMapper;
 
 	@Override
 	public PlanVariantResponse mapTo(final PlanVariant entity) {
-		final List<PlanItem> items = entity.getItems().stream().sorted(ITEM_ORDER).toList();
+		final List<PlanItem> items = entity.getItems().stream().sorted(PlanConstants.ITEM_ORDER).toList();
 		final List<PlanItemResponse> itemResponses = new ArrayList<>();
 
 		for (int i = 0; i < items.size(); i++) {
@@ -40,7 +36,7 @@ public class PlanVariantResponseMapper implements Mapper<PlanVariant, PlanVarian
 				.id(entity.getId())
 				.type(entity.getType())
 				.items(itemResponses)
-				.review(Optional.of(entity.getReview()).map(planReviewResponseMapper::mapTo).orElse(null))
+				.review(Optional.ofNullable(entity.getReview()).map(planReviewResponseMapper::mapTo).orElse(null))
 				.build();
 	}
 }

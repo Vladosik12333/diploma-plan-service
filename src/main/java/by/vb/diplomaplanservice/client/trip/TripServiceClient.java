@@ -18,12 +18,16 @@ public interface TripServiceClient {
 	@GetExchange("/{tripId}")
 	@Retry(name = "trip-service", fallbackMethod = "getUserTripFallback")
 	@CircuitBreaker(name = "trip-service")
-	BasicResponse<TripResponse> getUserTripResponse(@PathVariable Long tripId, @RequestParam Long userId);
+	BasicResponse<TripResponse> getUserTripResponse(
+			@PathVariable Long tripId, @RequestParam Long userId);
 
-	default BasicResponse<TripResponse> getUserTripFallback(final Long tripId, final Long userId, final Throwable throwable) {
-		throw switch (throwable) {
-			case final HttpClientErrorException.NotFound e -> new ApiException(HttpStatus.NOT_FOUND, "Trip not found", e);
-			default -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Trip service is unavailable", throwable);
-		};
+	default BasicResponse<TripResponse> getUserTripFallback(
+			final Long tripId, final Long userId, final Throwable throwable) {
+		if (throwable instanceof HttpClientErrorException.NotFound) {
+			throw new ApiException(HttpStatus.NOT_FOUND, "Trip not found", throwable);
+		}
+
+		throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Trip service is unavailable",
+				throwable);
 	}
 }

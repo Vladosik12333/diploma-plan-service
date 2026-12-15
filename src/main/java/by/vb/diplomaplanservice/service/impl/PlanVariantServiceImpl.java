@@ -1,6 +1,7 @@
 package by.vb.diplomaplanservice.service.impl;
 
 import by.vb.diplomaplanservice.dto.llm.response.LlmPlan;
+import by.vb.diplomaplanservice.entity.PlanItem;
 import by.vb.diplomaplanservice.entity.PlanVariant;
 import by.vb.diplomaplanservice.entity.enums.PlanVariantType;
 import by.vb.diplomaplanservice.repository.PlanVariantRepository;
@@ -11,6 +12,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -23,17 +26,36 @@ public class PlanVariantServiceImpl implements PlanVariantService {
 
 	@Override
 	@Transactional
-	public PlanVariant createInitial(final Long planId, final LlmPlan llmPlan) {
+	public PlanVariant create(final Long planId, final LlmPlan llmPlan) {
 		final PlanVariant variant = new PlanVariant();
 
 		variant.setGeneratedPlan(generatedPlanService.getReference(planId));
 		variant.setType(PlanVariantType.INITIAL);
 
+		planItemService.buildItems(planId, llmPlan).forEach(variant::addItem);
+
 		final PlanVariant saved = planVariantRepository.save(variant);
 
-		planItemService.createItems(saved, llmPlan);
+		log.info("Saved variant. planId={}, type={}, items={}", planId, saved.getType(),
+				saved.getItems().size());
 
-		log.info("Saved INITIAL variant. planId={}, items={}", planId, saved.getItems().size());
+		return saved;
+	}
+
+	@Override
+	@Transactional
+	public PlanVariant create(final Long planId, final List<PlanItem> items) {
+		final PlanVariant variant = new PlanVariant();
+
+		variant.setGeneratedPlan(generatedPlanService.getReference(planId));
+		variant.setType(PlanVariantType.OPTIMIZED);
+
+		items.forEach(variant::addItem);
+
+		final PlanVariant saved = planVariantRepository.save(variant);
+
+		log.info("Saved variant. planId={}, type={}, items={}", planId, saved.getType(),
+				saved.getItems().size());
 
 		return saved;
 	}

@@ -13,7 +13,7 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 - Compile (the only check to run by default): `./mvnw -q -o compile`
 - Run: `./mvnw spring-boot:run` (port 9092, context path `/api/plan`; needs plan DB on `localhost:9082` from
   `../diploma-gateway` compose and the trip service on 9091)
-- Secrets live in `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`). Never print or commit them.
+- Secrets live in `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_PLACES_API_KEY`). Never print or commit them.
 
 ## Working rules
 
@@ -74,12 +74,12 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   (`PlanVariantResponseMapper`) with `durationMinutes` and `travelMinutes` (gap since the previous item of the same
   day; null for the first one, negative on overlap) computed in `PlanItemResponseMapper`. Real travel time comes from routing in the optimizer and
   is not stored (Google ToS). The LLM does not send duration or position either.
-- `plan_item_issues`: `(plan_item_id, type)`, filled by the optimizer's rules for both variants. No resolution column;
+- `plan_item_issues`: `(plan_item_id, type)`, filled by the optimizer's rules for INITIAL items only (the chain
+  runs once; OPTIMIZED items carry no issues). No resolution column;
   moved/retimed/dropped are derived by joining variants on `plan_place_id`.
 - Not stored, by decision: place category (LLM guess; real types come from grounding), coordinates, address,
   opening hours, prices (Google Maps ToS allows storing only `place_id`). The LLM does not estimate costs either
-  (a guess); the budget rule and the optimizer use Places `priceLevel` read during grounding, never stored, and
-  treat places without it as unknown, not free. The prompt still asks the model to respect the budget.
+  (a guess).
 - Deliberate denormalization: `provider`/`model` as strings (immutable metadata, industry convention);
   `generated_plans.user_id` copied from the trip service (ownership never changes).
 - `plan_reviews` and the review domain stay, but the review is out of the generation flow for now.
@@ -88,7 +88,44 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 
 - Done: journaling, prompt templates, schema validation, `plan_places`/`plan_item_issues` split
   (migration `005-split-plan-places.sql`).
-- Next: step 2 of Plans.
+- Done: step 2 (trip input: budget removed, meals per day added).
+- Done: step 3 (grounding). `PlaceGroundingService.ground(location, initialPlan)` (Places API (New) Text Search
+  via Google's `google-maps-places` `PlacesClient` bean in `GooglePlacesConfig`, field mask as a fixed header, gax
+  default retries; `"name, city, country"`, bias circle 20 km around the trip city, top result taken as is) looks
+  up the INITIAL variant's places, stores only `google_place_id` (`PlanPlaceService.updateGooglePlaceId`) and
+  returns the grounded `Place` protos in memory for the optimizer. The worker runs it under `OPTIMIZING` after the
+  INITIAL variant. Needs `GOOGLE_PLACES_API_KEY` in `.env`. The bias is not a
+  filter, but the query names the city, so far-away matches are rare; by decision there is no distance rule
+  (`TOO_FAR` was removed: it would also drop legit day trips). Name-mismatched matches are not checked.
+- Step 4 redesigned after Google Research's "Optimizing LLM-based trip planning": checks only detect issues, a
+  final scheduler builds OPTIMIZED from the usable INITIAL items plus search substitutes (per-day subset
+  scheduling, then swaps across days; score = similarity to INITIAL + feasibility + importance).
+- Step 4a written, not run yet: checks. `PlanOptimizationService.optimize(initialPlan, groundedPlaces)` builds an
+  `OptimizationContext` (`dto`: grounded places by `plan_place_id`, INITIAL items in `ITEM_ORDER`, issues), runs
+  the chain (`service/OptimizationHandler`, Refactoring.Guru-style CoR: static `link`, each handler returns
+  `handleNext`; subclasses in `service/impl/optimization`, linked in `PlanOptimizationServiceImpl`) and saves the
+  issues on the INITIAL items. Handlers never change items. `context.items()` is a mutable copy of the INITIAL item
+  list (not `variant.getItems()`): FATAL checks record their issue and remove the item from it, so later checks
+  only see usable items and each item gets one issue; FIXABLE checks only record. At the end it holds the usable
+  items, the scheduler's input. Issues are keyed by item (plain `HashMap`: the
+  keys are saved INITIAL items with unique ids, not changed during the checks). Each `PlanItemIssueType` has a `PlanItemIssueSeverity` (enum property, not stored): `FATAL` = the item
+  cannot be used (only a substitute can replace it), `FIXABLE` = only its time is wrong. Checks, in chain order:
+  1. `NOT_FOUND` (FATAL): no Google match.
+  2. `PERMANENTLY_CLOSED` (FATAL): business status closed permanently or temporarily.
+  3. `DUPLICATE` (FATAL): same Google place twice; the most important (then earliest) stays usable.
+  4. `CLOSED_AT_VISIT_TIME` (FIXABLE): outside the weekday's `regularOpeningHours`. No hours → not checked.
+     Holidays are not considered by decision (Google gives exceptions only for the next 7 days); a thesis
+     limitation.
+  No OPTIMIZED variant is created until 4d. Kept for 4d: `PlanVariantService.create(planId, items)` (adds unsaved
+  items and saves them by cascade) and `PlanItem.toBuilder()` (copies place, day, times only).
+- INITIAL: `PlanVariantService.create(planId, llmPlan)` gets unsaved items from
+  `PlanItemService.buildItems(planId, llmPlan)` (each place via `PlanPlaceService.create(planId, name,
+  importance)`), adds them with `variant.addItem` and saves them by cascade, in one transaction.
+- Worker: grounding/optimizer failures currently fail the whole plan (`FAILED`), against the Plans rule below;
+  the user will review it later.
+- Next: 4b substitutes (open: per trip category search or "similar places near the unusable one"; they need
+  `plan_places` rows with a `source` and an importance), 4c Routes API travel-time matrix (also enables a
+  `NOT_ENOUGH_TRAVEL_TIME` FIXABLE check), 4d scheduler (open: greedy v1 or subset DP + day swaps from the start).
 
 ## Plans
 
@@ -98,13 +135,17 @@ only the automatic pipeline is measured. A failure after the INITIAL variant is 
 finishes as `DONE` without the failed part.
 
 1. Done: provider/model per stage and the dedicated plan generation executor (see Architecture).
-2. Trip input: remove the budget (cannot be fact-checked) and add meals per day (trip-service, here, client).
-3. Grounding: resolve the LLM's places to real-world data (Google Places).
-4. Optimizer: fact-checks the INITIAL variant via rules against the grounded data, records the issues and builds
-   the OPTIMIZED variant with minimal changes.
-5. Review: LLM-as-judge scoring the variants; non-blocking, no regeneration loop.
-6. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals.
-7. Another LLM provider.
+2. Done: Trip input: budget removed, meals per day added (trip-service, here, client).
+3. Done: Grounding: resolve the LLM's places to real-world data (Google Places).
+4. Optimizer (approach of Google Research's "Optimizing LLM-based trip planning"):
+   a. Checks: fact-check INITIAL against the grounded data, record issues with severity (written, see above).
+   b. Substitutes: retrieve alternative places from Google Places for unusable items.
+   c. Travel times: Routes API matrix between a day's places.
+   d. Scheduler: build OPTIMIZED from usable INITIAL items and substitutes, as close to INITIAL as possible.
+5. Review: LLM-as-judge scoring the variants; non-blocking, no regeneration loop. Drop or replace `budgetFit`
+   (`PlanReview`, the review schema, client `plans.ts`): there is no budget any more.
+6. Another LLM provider.
+7. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals.
 8. Prompt versioning on generated plans.
 9. Unit tests and evals in this repo; charts for the thesis from the eval results.
 10. Client: plans UI redesign (INITIAL vs OPTIMIZED, issues, scores, revise) and a map with the optimized route.

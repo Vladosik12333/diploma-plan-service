@@ -5,5 +5,6 @@ import lombok.Builder;
 
 @Builder
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record TripLocationResponse(Long geonameId, String city, String country) {
+public record TripLocationResponse(Long geonameId, String city, String country, Double latitude,
+		Double longitude) {
 }

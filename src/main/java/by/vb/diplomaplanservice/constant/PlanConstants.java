@@ -1,9 +1,15 @@
 package by.vb.diplomaplanservice.constant;
 
+import by.vb.diplomaplanservice.entity.PlanItem;
 import lombok.experimental.UtilityClass;
+
+import java.util.Comparator;
 
 @UtilityClass
 public final class PlanConstants {
+	public static final Comparator<PlanItem> ITEM_ORDER = Comparator.comparing(PlanItem::getDayDate)
+			.thenComparing(PlanItem::getStartTime, Comparator.nullsLast(Comparator.naturalOrder()))
+			.thenComparing(PlanItem::getId);
 	public static final String MIN_IMPORTANCE = "1";
 	public static final String MAX_IMPORTANCE = "5";
 	public static final int PLACE_NAME_MIN_LENGTH = 1;

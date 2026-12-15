@@ -32,7 +32,7 @@ public class PlanItemResponseMapper implements Mapper<PlanItem, PlanItemResponse
 				.startTime(entity.getStartTime())
 				.endTime(entity.getEndTime())
 				.durationMinutes(minutesBetween(entity.getStartTime(), entity.getEndTime()))
-				.travelMinutes(Optional.of(previous).map(p -> minutesBetween(p.getEndTime(), entity.getStartTime())).orElse(null))
+				.travelMinutes(Optional.ofNullable(previous).map(p -> minutesBetween(p.getEndTime(), entity.getStartTime())).orElse(null))
 				.issues(entity.getIssues().stream().map(planItemIssueMapper::mapTo).toList())
 				.build();
 	}

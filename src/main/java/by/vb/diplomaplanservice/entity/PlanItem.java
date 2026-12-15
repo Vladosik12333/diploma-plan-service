@@ -1,6 +1,7 @@
 package by.vb.diplomaplanservice.entity;
 
 import jakarta.persistence.*;
+import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -54,6 +55,15 @@ public class PlanItem {
 
 	@OneToMany(mappedBy = "planItem", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<PlanItemIssue> issues = new ArrayList<>();
+
+	@Builder(toBuilder = true)
+	public PlanItem(final PlanPlace place, final LocalDate dayDate, final LocalTime startTime,
+			final LocalTime endTime) {
+		this.place = place;
+		this.dayDate = dayDate;
+		this.startTime = startTime;
+		this.endTime = endTime;
+	}
 
 	public void addIssue(final PlanItemIssue issue) {
 		issue.setPlanItem(this);

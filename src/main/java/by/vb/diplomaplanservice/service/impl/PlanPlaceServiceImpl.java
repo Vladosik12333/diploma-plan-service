@@ -1,9 +1,8 @@
 package by.vb.diplomaplanservice.service.impl;
 
-import by.vb.diplomaplanservice.dto.llm.response.LlmPlanItem;
-import by.vb.diplomaplanservice.entity.GeneratedPlan;
 import by.vb.diplomaplanservice.entity.PlanPlace;
 import by.vb.diplomaplanservice.repository.PlanPlaceRepository;
+import by.vb.diplomaplanservice.service.GeneratedPlanService;
 import by.vb.diplomaplanservice.service.PlanPlaceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,16 +13,27 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PlanPlaceServiceImpl implements PlanPlaceService {
 	private final PlanPlaceRepository planPlaceRepository;
+	private final GeneratedPlanService generatedPlanService;
 
 	@Override
 	@Transactional
-	public PlanPlace create(final GeneratedPlan plan, final LlmPlanItem llmItem) {
+	public PlanPlace create(final Long planId, final String name, final Integer importance) {
 		final PlanPlace place = new PlanPlace();
 
-		place.setGeneratedPlan(plan);
-		place.setName(llmItem.name());
-		place.setImportance(llmItem.importance());
+		place.setGeneratedPlan(generatedPlanService.getReference(planId));
+		place.setName(name);
+		place.setImportance(importance);
 
 		return planPlaceRepository.save(place);
+	}
+
+	@Override
+	@Transactional
+	public PlanPlace updateGooglePlaceId(final Long placeId, final String googlePlaceId) {
+		final PlanPlace place = planPlaceRepository.getReferenceById(placeId);
+
+		place.setGooglePlaceId(googlePlaceId);
+
+		return place;
 	}
 }
