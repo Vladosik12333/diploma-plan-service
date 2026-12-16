@@ -1,9 +1,10 @@
 package by.vb.diplomaplanservice.service.impl;
 
 import by.vb.diplomaplanservice.constant.PlanConstants;
+import by.vb.diplomaplanservice.dto.GroundedPlace;
+import by.vb.diplomaplanservice.dto.ItemIssue;
 import by.vb.diplomaplanservice.dto.trip.TravelMode;
 import by.vb.diplomaplanservice.entity.PlanItem;
-import by.vb.diplomaplanservice.entity.PlanPlace;
 import by.vb.diplomaplanservice.entity.enums.PlanItemIssueSeverity;
 import by.vb.diplomaplanservice.entity.enums.PlanItemIssueType;
 import by.vb.diplomaplanservice.service.PlanScheduler;
@@ -26,11 +27,12 @@ import java.util.stream.Collectors;
 @Component
 public class PlanSchedulerImpl implements PlanScheduler {
 	@Override
-	public List<PlanItem> schedule(final List<PlanItem> initialItems, final Map<PlanItem, PlanItemIssueType> issues,
-			final Map<Long, Place> groundedPlaces, final Map<PlanPlace, Place> substitutes,
+	public List<PlanItem> schedule(final List<PlanItem> initialItems, final List<ItemIssue> issues,
+			final List<GroundedPlace> groundedPlaces, final List<GroundedPlace> substitutes,
 			final TravelMode travelMode) {
-		final Map<PlanPlace, Place> available = new LinkedHashMap<>(substitutes);
+		final List<GroundedPlace> available = new ArrayList<>(substitutes);
 		final List<PlanItem> scheduled = new ArrayList<>();
+
 		final Map<LocalDate, List<PlanItem>> days = initialItems.stream()
 				.collect(Collectors.groupingBy(PlanItem::getDayDate, LinkedHashMap::new, Collectors.toList()));
 
@@ -39,32 +41,39 @@ public class PlanSchedulerImpl implements PlanScheduler {
 			Place previous = null;
 
 			for (final PlanItem item : dayItems) {
-				final PlanItemIssueType issue = issues.get(item);
-				final Place place = groundedPlaces.get(item.getPlace().getId());
-				final Map<PlanPlace, Place> candidates = new LinkedHashMap<>();
+				final PlanItemIssueType issue = issues.stream()
+						.filter(itemIssue -> itemIssue.item().getId().equals(item.getId()))
+						.map(ItemIssue::type)
+						.findFirst()
+						.orElse(null);
+				final Place place = groundedPlaces.stream()
+						.filter(grounded -> grounded.planPlace().getId().equals(item.getPlace().getId()))
+						.map(GroundedPlace::place)
+						.findFirst()
+						.orElse(null);
+				final List<GroundedPlace> candidates = new ArrayList<>();
 
 				if (issue == null || issue.getSeverity() == PlanItemIssueSeverity.FIXABLE) {
-					candidates.put(item.getPlace(), place);
+					candidates.add(new GroundedPlace(item.getPlace(), place));
 				}
 
-				available.entrySet()
-						.stream()
-						.sorted(Comparator.comparingInt(entry -> TravelTimeUtils.estimateMinutes(place,
-								entry.getValue(), travelMode)))
-						.forEach(entry -> candidates.put(entry.getKey(), entry.getValue()));
+				available.stream()
+						.sorted(Comparator.comparingInt(substitute -> TravelTimeUtils.estimateMinutes(place,
+								substitute.place(), travelMode)))
+						.forEach(candidates::add);
 
-				for (final Map.Entry<PlanPlace, Place> candidate : candidates.entrySet()) {
-					final Optional<LocalTime> start = fit(candidate.getValue(), item, cursor, previous, travelMode);
+				for (final GroundedPlace candidate : candidates) {
+					final Optional<LocalTime> start = fit(candidate.place(), item, cursor, previous, travelMode);
 
 					if (start.isPresent()) {
-						available.remove(candidate.getKey());
+						available.remove(candidate);
 						scheduled.add(item.toBuilder()
-								.place(candidate.getKey())
+								.place(candidate.planPlace())
 								.startTime(start.get())
 								.endTime(start.get().plus(Duration.between(item.getStartTime(), item.getEndTime())))
 								.build());
 						cursor = scheduled.getLast().getEndTime();
-						previous = candidate.getValue();
+						previous = candidate.place();
 						break;
 					}
 				}

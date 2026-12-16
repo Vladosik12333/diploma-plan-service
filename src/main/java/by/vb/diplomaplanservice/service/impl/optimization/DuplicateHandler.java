@@ -2,8 +2,10 @@ package by.vb.diplomaplanservice.service.impl.optimization;
 
 import by.vb.diplomaplanservice.entity.PlanItem;
 import by.vb.diplomaplanservice.entity.enums.PlanItemIssueType;
+import by.vb.diplomaplanservice.dto.ItemIssue;
 import by.vb.diplomaplanservice.dto.OptimizationContext;
 import by.vb.diplomaplanservice.service.OptimizationHandler;
+import com.google.maps.places.v1.Place;
 
 import java.util.Comparator;
 import java.util.Map;
@@ -16,20 +18,24 @@ public class DuplicateHandler extends OptimizationHandler {
 		final Map<String, PlanItem> keptItems = context.items()
 				.stream()
 				.collect(Collectors.groupingBy(
-						item -> context.groundedPlaces().get(item.getPlace().getId()).getId(),
+						item -> {
+							final Place place = findPlace(context, item.getPlace()).orElse(null);
+
+							return place.getId();
+						},
 						Collectors.collectingAndThen(Collectors.maxBy(
 										Comparator.comparing(
 												(PlanItem item) -> item.getPlace().getImportance())),
 								Optional::get)));
 
 		context.items().removeIf(item -> {
-			final String googlePlaceId = context.groundedPlaces().get(item.getPlace().getId()).getId();
+			final Place place = findPlace(context, item.getPlace()).orElse(null);
 
-			if (keptItems.get(googlePlaceId) == item) {
+			if (keptItems.get(place.getId()) == item) {
 				return false;
 			}
 
-			context.issues().put(item, PlanItemIssueType.DUPLICATE);
+			context.issues().add(new ItemIssue(item, PlanItemIssueType.DUPLICATE));
 
 			return true;
 		});

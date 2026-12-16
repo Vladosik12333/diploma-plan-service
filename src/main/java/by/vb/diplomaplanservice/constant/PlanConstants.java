@@ -20,9 +20,9 @@ public final class PlanConstants {
 	public static final int SCHEDULE_STEP_MINUTES = 5;
 	public static final double TRAVEL_DETOUR_FACTOR = 1.3;
 	public static final double WALK_SPEED_KMH = 4.5;
-	public static final double TRANSIT_SPEED_KMH = 30;
+	public static final double TRANSIT_SPEED_KMH = 20;
 	public static final int TRANSIT_WAIT_MINUTES = 10;
-	public static final double CAR_SPEED_KMH = 40;
+	public static final double CAR_SPEED_KMH = 25;
 	public static final int PLACE_NAME_MIN_LENGTH = 1;
 	public static final int PLACE_NAME_MAX_LENGTH = 255;
 	public static final int MIN_PLAN_DAYS = 1;

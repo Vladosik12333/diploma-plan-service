@@ -3,10 +3,10 @@ package by.vb.diplomaplanservice.service.impl;
 import by.vb.diplomaplanservice.client.llm.LlmClient;
 import by.vb.diplomaplanservice.client.llm.PromptFactory;
 import by.vb.diplomaplanservice.constant.PlanConstants;
+import by.vb.diplomaplanservice.dto.GroundedPlace;
 import by.vb.diplomaplanservice.dto.llm.response.LlmPlan;
 import by.vb.diplomaplanservice.dto.llm.response.LlmPlanReview;
 import by.vb.diplomaplanservice.dto.trip.TripResponse;
-import by.vb.diplomaplanservice.entity.PlanPlace;
 import by.vb.diplomaplanservice.entity.PlanVariant;
 import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
 import by.vb.diplomaplanservice.entity.enums.LlmCallType;
@@ -16,13 +16,12 @@ import by.vb.diplomaplanservice.service.PlanGenerationWorker;
 import by.vb.diplomaplanservice.service.PlanOptimizationService;
 import by.vb.diplomaplanservice.service.PlanReviewService;
 import by.vb.diplomaplanservice.service.PlanVariantService;
-import com.google.maps.places.v1.Place;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
+import java.util.List;
 
 
 @Service
@@ -53,11 +52,11 @@ public class PlanGenerationWorkerImpl implements PlanGenerationWorker {
 
 			generatedPlanService.updateStatus(planId, GenerationStatus.OPTIMIZING);
 
-			final Map<Long, Place> groundedPlaces = placeGroundingService.ground(trip.location(),
+			final List<GroundedPlace> groundedPlaces = placeGroundingService.ground(trip.location(),
 					initial);
 
-			final Map<PlanPlace, Place> substitutes = placeGroundingService.findSubstitutes(planId,
-					trip, groundedPlaces.values());
+			final List<GroundedPlace> substitutes = placeGroundingService.findSubstitutes(planId,
+					trip, groundedPlaces);
 
 			final PlanVariant optimized = planOptimizationService.optimize(initial, groundedPlaces,
 					substitutes, trip.travelMode());

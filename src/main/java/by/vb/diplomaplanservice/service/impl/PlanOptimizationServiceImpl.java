@@ -1,9 +1,9 @@
 package by.vb.diplomaplanservice.service.impl;
 
 import by.vb.diplomaplanservice.constant.PlanConstants;
+import by.vb.diplomaplanservice.dto.GroundedPlace;
 import by.vb.diplomaplanservice.dto.trip.TravelMode;
 import by.vb.diplomaplanservice.entity.PlanItem;
-import by.vb.diplomaplanservice.entity.PlanPlace;
 import by.vb.diplomaplanservice.entity.PlanVariant;
 import by.vb.diplomaplanservice.dto.OptimizationContext;
 import by.vb.diplomaplanservice.service.OptimizationHandler;
@@ -12,16 +12,13 @@ import by.vb.diplomaplanservice.service.PlanOptimizationService;
 import by.vb.diplomaplanservice.service.PlanScheduler;
 import by.vb.diplomaplanservice.service.PlanVariantService;
 import by.vb.diplomaplanservice.service.impl.optimization.*;
-import com.google.maps.places.v1.Place;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -34,8 +31,8 @@ public class PlanOptimizationServiceImpl implements PlanOptimizationService {
 
 	@Override
 	@Transactional
-	public PlanVariant optimize(final PlanVariant initialPlan, final Map<Long, Place> groundedPlaces,
-			final Map<PlanPlace, Place> substitutes, final TravelMode travelMode) {
+	public PlanVariant optimize(final PlanVariant initialPlan, final List<GroundedPlace> groundedPlaces,
+			final List<GroundedPlace> substitutes, final TravelMode travelMode) {
 		final Long planId = initialPlan.getGeneratedPlan().getId();
 		final List<PlanItem> items = initialPlan.getItems()
 				.stream()
@@ -44,10 +41,9 @@ public class PlanOptimizationServiceImpl implements PlanOptimizationService {
 
 		final OptimizationContext context = OptimizationContext.builder()
 				.groundedPlaces(groundedPlaces)
-				.substitutes(substitutes)
 				.travelMode(travelMode)
 				.items(new ArrayList<>(items))
-				.issues(new HashMap<>())
+				.issues(new ArrayList<>())
 				.build();
 
 		final OptimizationHandler chain = optimizationChain();
@@ -57,7 +53,7 @@ public class PlanOptimizationServiceImpl implements PlanOptimizationService {
 		final List<PlanItem> optimizedItems = planScheduler.schedule(items, context.issues(), groundedPlaces,
 				substitutes, travelMode);
 
-		context.issues().forEach(planItemIssueService::create);
+		context.issues().forEach(issue -> planItemIssueService.create(issue.item(), issue.type()));
 
 		final PlanVariant optimized = planVariantService.create(planId, optimizedItems);
 

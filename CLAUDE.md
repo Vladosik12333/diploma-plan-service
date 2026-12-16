@@ -116,7 +116,8 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   via Google's `google-maps-places` `PlacesClient` bean in `GooglePlacesConfig`, field mask as a fixed header, gax
   default retries; `"name, city, country"`, bias circle 20 km around the trip city, top result taken as is) looks
   up the INITIAL variant's places, stores only `google_place_id` (`PlanPlaceService.updateGooglePlaceId`) and
-  returns the grounded `Place` protos in memory for the optimizer. The worker runs it under `OPTIMIZING` after the
+  returns the matches in memory for the optimizer as `List<GroundedPlace>` (`dto/GroundedPlace(planPlace, place)`:
+  our place + its Google `Place`; used instead of maps keyed by entities or bare ids). The worker runs it under `OPTIMIZING` after the
   INITIAL variant. Needs `GOOGLE_PLACES_API_KEY` in `.env`. The bias is not a
   filter, but the query names the city, so far-away matches are rare; by decision there is no distance rule
   (`TOO_FAR` was removed: it would also drop legit day trips). Name-mismatched matches are not checked.
@@ -125,7 +126,10 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   scheduling, then swaps across days; score = similarity to INITIAL + feasibility + importance).
 - Step 4 written, not run yet. Worker order: INITIAL → grounding → substitutes →
   `PlanOptimizationService.optimize(initialPlan, groundedPlaces, substitutes, travelMode)` → `DONE`. `optimize`
-  builds an `OptimizationContext` (`dto`: grounded places by `plan_place_id`, substitutes, trip travel mode,
+  builds an `OptimizationContext` (`dto`: the `List<GroundedPlace>`, looked up per item with
+  the protected `OptimizationHandler.findPlace(context, planPlace)` (by `plan_place_id`, `Optional<Place>`; the
+  scheduler, not a handler, streams the list inline); trip
+  travel mode,
   working `items` in `ITEM_ORDER`, issues; only what the checks use), runs the check chain (`service/OptimizationHandler`, Refactoring.Guru-style CoR: static
   `link`, each handler returns `handleNext`; subclasses in `service/impl/optimization`, linked in
   `PlanOptimizationServiceImpl`), then the scheduler (`service/PlanScheduler.schedule(initialItems, issues,
@@ -138,8 +142,9 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 - 4a checks. Handlers never change items. `context.items()` is a mutable copy of the INITIAL item
   list (not `variant.getItems()`): FATAL checks record their issue and remove the item from it, so later checks
   only see usable items and each item gets one issue; FIXABLE checks only record. At the end it holds the usable
-  items, the scheduler's input. Issues are keyed by item (plain `HashMap`: the
-  keys are saved INITIAL items with unique ids, not changed during the checks). Each `PlanItemIssueType` has a `PlanItemIssueSeverity` (enum property, not stored): `FATAL` = the item
+  items, the scheduler's input. Issues are a `List<ItemIssue>` (`dto/ItemIssue(item, type)`, not entities; no
+  entity is a hash key), looked up with the protected `OptimizationHandler.findIssue(context, item)` (by item id). One issue per
+  item by decision: it is the main reason the item cannot stay as is, the chain order is the priority. Each `PlanItemIssueType` has a `PlanItemIssueSeverity` (enum property, not stored): `FATAL` = the item
   cannot be used (only a substitute can replace it), `FIXABLE` = only its time is wrong. Checks, in chain order:
   1. `NOT_FOUND` (FATAL): no Google match.
   2. `PERMANENTLY_CLOSED` (FATAL): business status closed permanently or temporarily.
@@ -148,8 +153,9 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
      Holidays are not considered by decision (Google gives exceptions only for the next 7 days); a thesis
      limitation.
   5. `NOT_ENOUGH_TRAVEL_TIME` (FIXABLE): the gap since the previous usable item of the day is shorter than the
-     travel time between them (`putIfAbsent`: a `CLOSED_AT_VISIT_TIME` item keeps that issue). A place without a
-     location counts as 0 travel minutes, so only a real overlap is flagged.
+     travel time between them; skipped for items that already have an issue (a `CLOSED_AT_VISIT_TIME` item keeps
+     that one, so this count is a lower bound: a thesis limitation). A place without a location counts as 0 travel
+     minutes, so only a real overlap is flagged.
   "No hours = open" and "no location = 0 travel minutes" live in the utils (`OpeningHoursUtils`, `TravelTimeUtils`
   take a `Place`), not in the callers.
   The opening-hours check is shared with the scheduler: `util/OpeningHoursUtils.isOpen(place, date, start, end)`
@@ -163,7 +169,7 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   `SUBSTITUTES_PER_CATEGORY` = 5, same bias circle). `PlaceGroundingService` works only with Google data and
   knows nothing about issues. Candidates already grounded in the plan (`knownPlaces`) or found twice are skipped;
   the rest are saved as `plan_places` (`source = SEARCH`, `PlanPlaceService.create(planId, name, googlePlaceId)`,
-  migration `008-add-plan-place-source.sql`) and returned as `Map<PlanPlace, Place>` (saved entity → Google data).
+  migration `008-add-plan-place-source.sql`) and returned as `List<GroundedPlace>` (saved entity + Google data).
   Runs for every plan, also without unusable items.
 - 4c travel times are estimated, not fetched (decided: the Routes API was tried and removed as too heavy:
   matrix limits, substitutes, costs). `util/TravelTimeUtils.estimateMinutes(from, to, travelMode)`: geodesic

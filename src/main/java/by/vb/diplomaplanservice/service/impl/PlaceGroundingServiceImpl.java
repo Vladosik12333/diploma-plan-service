@@ -1,6 +1,7 @@
 package by.vb.diplomaplanservice.service.impl;
 
 import by.vb.diplomaplanservice.constant.PlacesConstants;
+import by.vb.diplomaplanservice.dto.GroundedPlace;
 import by.vb.diplomaplanservice.dto.trip.CategoryResponse;
 import by.vb.diplomaplanservice.dto.trip.TripLocationResponse;
 import by.vb.diplomaplanservice.dto.trip.TripResponse;
@@ -19,12 +20,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -36,7 +33,7 @@ public class PlaceGroundingServiceImpl implements PlaceGroundingService {
 	private final PlanPlaceService planPlaceService;
 
 	@Override
-	public Map<Long, Place> ground(
+	public List<GroundedPlace> ground(
 			final TripLocationResponse location,
 			final PlanVariant initialPlan
 	) {
@@ -49,7 +46,7 @@ public class PlaceGroundingServiceImpl implements PlaceGroundingService {
 				.setLongitude(location.longitude())
 				.build();
 
-		final Map<Long, Place> grounded = new HashMap<>();
+		final List<GroundedPlace> grounded = new ArrayList<>();
 
 		for (final PlanPlace place : places) {
 			final SearchTextRequest request = SearchTextRequest.newBuilder()
@@ -67,7 +64,7 @@ public class PlaceGroundingServiceImpl implements PlaceGroundingService {
 			final List<Place> found = placesClient.searchText(request).getPlacesList();
 
 			if (!found.isEmpty()) {
-				grounded.put(place.getId(), found.getFirst());
+				grounded.add(new GroundedPlace(place, found.getFirst()));
 				planPlaceService.updateGooglePlaceId(place.getId(), found.getFirst().getId());
 			}
 		}
@@ -80,8 +77,8 @@ public class PlaceGroundingServiceImpl implements PlaceGroundingService {
 	}
 
 	@Override
-	public Map<PlanPlace, Place> findSubstitutes(final Long planId, final TripResponse trip,
-			final Collection<Place> knownPlaces) {
+	public List<GroundedPlace> findSubstitutes(final Long planId, final TripResponse trip,
+			final List<GroundedPlace> knownPlaces) {
 		final TripLocationResponse location = trip.location();
 
 		final LatLng center = LatLng.newBuilder()
@@ -109,17 +106,17 @@ public class PlaceGroundingServiceImpl implements PlaceGroundingService {
 		}
 
 		final Set<String> seen = knownPlaces.stream()
-				.map(Place::getId)
+				.map(known -> known.place().getId())
 				.collect(Collectors.toCollection(HashSet::new));
 
-		final Map<PlanPlace, Place> substitutes = new LinkedHashMap<>();
+		final List<GroundedPlace> substitutes = new ArrayList<>();
 
 		for (final Place candidate : candidates) {
 			if (seen.add(candidate.getId())) {
 				final PlanPlace substitute = planPlaceService.create(planId, candidate.getDisplayName().getText(),
 						candidate.getId());
 
-				substitutes.put(substitute, candidate);
+				substitutes.add(new GroundedPlace(substitute, candidate));
 			}
 		}
 

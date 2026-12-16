@@ -1,16 +1,14 @@
 package by.vb.diplomaplanservice.service;
 
+import by.vb.diplomaplanservice.dto.GroundedPlace;
 import by.vb.diplomaplanservice.dto.trip.TripLocationResponse;
 import by.vb.diplomaplanservice.dto.trip.TripResponse;
-import by.vb.diplomaplanservice.entity.PlanPlace;
 import by.vb.diplomaplanservice.entity.PlanVariant;
-import com.google.maps.places.v1.Place;
 
-import java.util.Collection;
-import java.util.Map;
+import java.util.List;
 
 public interface PlaceGroundingService {
-	Map<Long, Place> ground(TripLocationResponse location, PlanVariant initialPlan);
+	List<GroundedPlace> ground(TripLocationResponse location, PlanVariant initialPlan);
 
-	Map<PlanPlace, Place> findSubstitutes(Long planId, TripResponse trip, Collection<Place> knownPlaces);
+	List<GroundedPlace> findSubstitutes(Long planId, TripResponse trip, List<GroundedPlace> knownPlaces);
 }
