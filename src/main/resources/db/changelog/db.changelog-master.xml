@@ -12,4 +12,5 @@
     <include file="db/changelog/changes/007-drop-plan-item-estimated-cost.sql"/>
     <include file="db/changelog/changes/008-add-plan-place-source.sql"/>
     <include file="db/changelog/changes/009-replace-plan-reviews.sql"/>
+    <include file="db/changelog/changes/010-delete-anthropic-data.sql"/>
 </databaseChangeLog>

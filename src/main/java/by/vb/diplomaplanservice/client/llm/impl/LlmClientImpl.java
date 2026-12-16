@@ -25,7 +25,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -36,12 +35,12 @@ public class LlmClientImpl implements LlmClient {
 	private static final SchemaRegistry SCHEMA_REGISTRY =
 			SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
-	private final Map<LlmProvider, ChatClient> chatClients;
+	private final ChatClient chatClient;
 	private final LlmJournalService llmJournalService;
 
 	@Override
-	public <T> T call(final Long planId, final LlmCallType type, final LlmProvider provider, final String model,
-			final List<Message> messages, final Class<T> responseType) {
+	public <T> T call(final Long planId, final LlmCallType type, final String model, final List<Message> messages,
+			final Class<T> responseType) {
 		final long startedAt = System.currentTimeMillis();
 		final Prompt prompt = new Prompt(messages, ChatOptions.builder().model(model).build());
 
@@ -50,7 +49,7 @@ public class LlmClientImpl implements LlmClient {
 		Exception error = null;
 
 		try {
-			final ResponseEntity<ChatResponse, T> response = chatClients.get(provider)
+			final ResponseEntity<ChatResponse, T> response = chatClient
 					.prompt(prompt)
 					.call()
 					.responseEntity(responseType, EntityParamSpec::validateSchema);
@@ -58,13 +57,13 @@ public class LlmClientImpl implements LlmClient {
 			chatResponse = response.response();
 
 			if (response.entity() == null) {
-				throw new LlmException(provider, type, provider + " returned an empty " + type + " response");
+				throw new LlmException(type, "LLM returned an empty " + type + " response");
 			}
 
 			final List<Error> errors = validate(chatResponse, responseType);
 
 			if (!errors.isEmpty()) {
-				throw new LlmException(provider, type, provider + " returned an invalid " + type + " response: "
+				throw new LlmException(type, "LLM returned an invalid " + type + " response: "
 						+ errors.stream().map(Error::getMessage).collect(Collectors.joining("; ")));
 			}
 
@@ -76,10 +75,10 @@ public class LlmClientImpl implements LlmClient {
 			throw e;
 		} catch (final RuntimeException e) {
 			error = e;
-			throw new LlmException(provider, type, provider + " " + type + " call failed", e);
+			throw new LlmException(type, "LLM " + type + " call failed", e);
 		} finally {
-			journal(planId, type, provider, model, prompt, chatResponse, status,
-					System.currentTimeMillis() - startedAt, error);
+			journal(planId, type, model, prompt, chatResponse, status, System.currentTimeMillis() - startedAt,
+					error);
 		}
 	}
 
@@ -90,15 +89,13 @@ public class LlmClientImpl implements LlmClient {
 		return schema.validate(JSON_MAPPER.readTree(chatResponse.getResult().getOutput().getText()));
 	}
 
-	private void journal(final Long planId, final LlmCallType type, final LlmProvider provider,
-			final String model, final Prompt prompt, final ChatResponse response, final LlmCallStatus status, final long durationMs,
-			final Exception error) {
+	private void journal(final Long planId, final LlmCallType type, final String model, final Prompt prompt,
+			final ChatResponse response, final LlmCallStatus status, final long durationMs, final Exception error) {
 		try {
-			llmJournalService.create(planId, type, provider, model, prompt, response, status, durationMs,
+			llmJournalService.create(planId, type, LlmProvider.OPENAI, model, prompt, response, status, durationMs,
 					error);
 		} catch (final RuntimeException e) {
-			log.warn("Failed to save LLM journal entry. planId={}, type={}, provider={}, model={}", planId, type,
-					provider, model, e);
+			log.warn("Failed to save LLM journal entry. planId={}, type={}, model={}", planId, type, model, e);
 		}
 	}
 }

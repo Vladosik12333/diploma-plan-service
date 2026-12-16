@@ -5,6 +5,7 @@ import by.vb.diplomaplanservice.dto.GeneratedPlanResponse;
 import by.vb.diplomaplanservice.dto.GeneratedPlanSummaryResponse;
 import by.vb.diplomaplanservice.entity.GeneratedPlan;
 import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
+import by.vb.diplomaplanservice.entity.enums.LlmProvider;
 import by.vb.diplomaplanservice.exception.ApiException;
 import by.vb.diplomaplanservice.mapper.GeneratedPlanResponseMapper;
 import by.vb.diplomaplanservice.mapper.GeneratedPlanSummaryResponseMapper;
@@ -44,7 +45,7 @@ public class GeneratedPlanServiceImpl implements GeneratedPlanService {
 		final GeneratedPlan plan = new GeneratedPlan();
 
 		plan.setTripId(request.tripId());
-		plan.setProvider(request.provider());
+		plan.setProvider(LlmProvider.OPENAI);
 		plan.setUserId(userId);
 		plan.setStatus(GenerationStatus.PENDING);
 		plan.setModel(model);

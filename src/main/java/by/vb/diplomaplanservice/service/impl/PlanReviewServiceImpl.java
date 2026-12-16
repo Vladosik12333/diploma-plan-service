@@ -21,12 +21,11 @@ public class PlanReviewServiceImpl implements PlanReviewService {
 
 	@Override
 	@Transactional
-	public PlanReview create(final PlanVariant planVariant, final LlmProvider provider,
-	                               final String model, final LlmPlanScores scores) {
+	public PlanReview create(final PlanVariant planVariant, final String model, final LlmPlanScores scores) {
 		final PlanReview review = new PlanReview();
 
 		review.setPlanVariant(planVariant);
-		review.setProvider(provider);
+		review.setProvider(LlmProvider.OPENAI);
 		review.setModel(model);
 		review.setPreferenceFit(scores.preferenceFit());
 		review.setVariety(scores.variety());

@@ -1,6 +1,6 @@
 # diploma-plan-service
 
-Diploma project: generates sightseeing plans for trips with LLMs (OpenAI, Anthropic via Spring AI). The LLM
+Diploma project: generates sightseeing plans for trips with LLMs (OpenAI via Spring AI). The LLM
 drafts the full plan (INITIAL variant); a deterministic optimizer (not built yet) will produce the OPTIMIZED
 variant with minimal changes. The point of the thesis is measuring how much the optimizer improves the LLM draft
 (approach from Google Research's "Optimizing LLM-based trip planning").
@@ -13,7 +13,7 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 - Compile (the only check to run by default): `./mvnw -q -o compile`
 - Run: `./mvnw spring-boot:run` (port 9092, context path `/api/plan`; needs plan DB on `localhost:9082` from
   `../diploma-gateway` compose and the trip service on 9091)
-- Secrets live in `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_PLACES_API_KEY`). Never print or commit them.
+- Secrets live in `.env` (`OPENAI_API_KEY`, `GOOGLE_PLACES_API_KEY`). Never print or commit them.
 
 ## Working rules
 
@@ -39,25 +39,24 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 
 ## Architecture
 
-- `PlanController` → `PlanGenerationService.start` resolves the model for the requested provider from
-  `llm.generation` (400 if the provider is disabled), loads the trip (`TripServiceClient`, `@HttpExchange` + Resilience4j), creates `GeneratedPlan` (PENDING, 409
+- `PlanController` → `PlanGenerationService.start` (request: `tripId` only) loads the trip (`TripServiceClient`, `@HttpExchange` + Resilience4j), creates `GeneratedPlan` (PENDING, 409
   if one is active), then `PlanGenerationWorker.generate` runs `@Async` on the dedicated `planGenerationExecutor`
   (virtual threads, `plan-gen-` prefix, no concurrency limit by decision; `spring.task.execution.mode=force` keeps
   Boot's default executor for everything else): GENERATING → LLM call → save INITIAL variant → DONE, or FAILED on
   any exception.
-- Provider/model: the user picks only the generation provider; its model comes from `llm.generation.<provider>`
-  (`GET /v1/providers` lists the enabled providers with their models). The enum lists providers the code supports,
-  config says which are enabled and with which model. The reviewer is fixed in config (`llm.review.*`) so review
-  scores stay comparable across plans.
-  Models (decided): generators are matched by tier: `gpt-6-luna` vs `claude-haiku-5-5` (each provider's
-  smallest model, same price $0.1/$0.5 per MTok; cheap for many eval runs, weaker drafts leave the optimizer
-  something to fix), same reasoning effort (`medium`). Reviewer OpenAI `gpt-6.2-sol`: stronger than both
-  generators and not one of them (self-preference bias); OpenAI because the review schema needs it (see
-  `plan_reviews`). Anthropic generation fails the same way (`LlmPlanItem` uses `minimum`/`maximum`,
-  `minLength`/`maxLength`); removing Anthropic and multi-provider support is planned (open).
-  `LlmProperties` (`llm.*`) holds both. The caller resolves the model once (`start` for generation) and passes it down;
-  `LlmClient` only receives it and sets it per call via the `Prompt`'s `ChatOptions`,
-  which Spring AI merges into the client defaults (effort, max tokens).
+- Provider/model: OpenAI only (decided; Anthropic was tried and dropped: with
+  `AdvisorParams.ENABLE_NATIVE_STRUCTURED_OUTPUT` its structured outputs reject our schemas: no `minimum`/
+  `maximum`/`minLength`/`maxLength`, `minItems` only 0 or 1, `$defs` lost via Spring AI). One `ChatClient` bean
+  (`LlmConfig`, native structured output). Models in config, both read with `@Value` in
+  `PlanGenerationServiceImpl` and passed to `PlanGenerationWorker.generate(planId, trip, generationModel,
+  reviewModel)`: `llm.generation-model` = `gpt-6-luna` (the smallest model: cheap for many eval runs, weaker
+  drafts leave the optimizer something to fix) and `llm.review-model` = `gpt-6.2-sol` (fixed so review scores
+  stay comparable, stronger than and different from the generator: self-preference bias; same-family bias is a
+  thesis limitation). Reasoning effort `medium`. `start` resolves both models once and passes them down; `LlmClient` only receives it and
+  sets it per call via the `Prompt`'s `ChatOptions`, which Spring AI merges into the client defaults (effort, max
+  tokens). `LlmProvider` (only `OPENAI`) stays as stored metadata on `generated_plans`, `plan_reviews` and
+  `llm_journal`, set in `GeneratedPlanServiceImpl`, `PlanReviewServiceImpl` and `LlmClientImpl`; Anthropic rows
+  were deleted in migration `010`.
 - `client/llm`: `PromptFactory` renders `src/main/resources/prompts/*.st` (Spring AI `PromptTemplate`,
   StringTemplate; pass plain values, render lists in Java: nested ST templates like
   `{items:{i | ...}; separator=...}` fail Spring AI's variable validation). `LlmClientImpl.call` sends the `Prompt`,
@@ -93,7 +92,7 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 - `plan_reviews`: one LLM-as-judge review per variant (step 5), both filled from one call. Purpose: score each
   plan as the travellers would actually experience it (a plan whose visits cannot happen is not a good plan),
   on interests, variety, pacing, coherence, overall. After OPTIMIZED the worker goes `REVIEWING` and the fixed
-  reviewer (`llm.review.*`, OpenAI `gpt-6.2-sol`, not the generator: self-preference bias) gets, in one call,
+  reviewer (`llm.review-model`, `gpt-6.2-sol`, not the generator: self-preference bias) gets, in one call,
   the trip and both plans, labelled "Optimized plan" (first) and "Initial plan" (not blind, by decision), one line
   per stop (date, times, name). INITIAL items carry their issue type as a mark (`[CLOSED_AT_VISIT_TIME]`,
   rendered in `PromptFactoryImpl` from `item.getIssues()`, filled in memory by `PlanItemIssueService.create`;
@@ -101,10 +100,9 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   other problems. Not sent, by decision: Google data (ToS; the issue marks carry our own conclusions),
   unused substitutes (substitutes are judged by name only, a limitation). It scores both plans 1–5 (no summary,
   by decision) on `preferenceFit`, `variety`, `pacing`, `coherence`, `overall` (`LlmPlanReview` with `optimized`
-  and `initial` `LlmPlanScores`; the worker saves each with `PlanReviewService.create(variant, provider, model, scores)`). The two
+  and `initial` `LlmPlanScores`; the worker saves each with `PlanReviewService.create(variant, model, scores)`). The two
   fields share one type, so the schema uses `$ref`; they have no `@JsonPropertyDescription` because OpenAI
-  rejects keywords next to `$ref`. The nested shape relies on OpenAI: Anthropic structured outputs reject it (no `$defs` via Spring AI, no
-  `minimum`/`maximum`/`minLength`/`maxLength`). Tried and dropped: separate calls per variant, pairwise
+  rejects keywords next to `$ref`. Tried and dropped: separate calls per variant, pairwise
   A/B/TIE with a swapped call, blind A/B in one call without issue marks (scored the "richer" but infeasible
   INITIAL higher). Part of the pipeline: a failed review marks the plan `FAILED` (by decision; both variants
   stay saved). Table replaced in migration `009`.
@@ -203,7 +201,7 @@ only the automatic pipeline is measured. Any failure in the pipeline, also after
       (own greedy scheduler).
 5. Done: Review: LLM-as-judge scoring the variants; part of the pipeline (failure → `FAILED`), no regeneration
    loop; `budgetFit` dropped.
-6. Done: Another LLM provider.
+6. Done: Another LLM provider: Anthropic tried and dropped; OpenAI only (see Architecture).
 7. Finish the optimization step and its UI (the open gaps of step 4; client: INITIAL vs OPTIMIZED, issues,
    scores).
 8. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals.
