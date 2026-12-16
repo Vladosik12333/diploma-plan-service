@@ -1,6 +1,5 @@
 package by.vb.diplomaplanservice.service.impl;
 
-import by.vb.diplomaplanservice.constant.PlanConstants;
 import by.vb.diplomaplanservice.entity.PlanPlace;
 import by.vb.diplomaplanservice.entity.enums.PlanPlaceSource;
 import by.vb.diplomaplanservice.repository.PlanPlaceRepository;
@@ -38,7 +37,6 @@ public class PlanPlaceServiceImpl implements PlanPlaceService {
 		place.setGeneratedPlan(generatedPlanService.getReference(planId));
 		place.setName(name);
 		place.setGooglePlaceId(googlePlaceId);
-		place.setImportance(PlanConstants.SUBSTITUTE_IMPORTANCE);
 		place.setSource(PlanPlaceSource.SEARCH);
 
 		return planPlaceRepository.save(place);

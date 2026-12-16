@@ -12,6 +12,10 @@ public class ClosedAtVisitTimeHandler extends OptimizationHandler {
 	@Override
 	public boolean handle(final OptimizationContext context) {
 		for (final PlanItem item : context.items()) {
+			if (findIssue(context, item).isPresent()) {
+				continue;
+			}
+
 			final Place place = findPlace(context, item.getPlace()).orElse(null);
 
 			if (!OpeningHoursUtils.isOpen(place, item.getDayDate(), item.getStartTime(), item.getEndTime())) {

@@ -72,7 +72,8 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 
 - `plan_places`: one row per place per plan, always newly created (no reuse across plans): name,
   `google_place_id`, importance, `source` (`LLM` = suggested by the LLM; `SEARCH` = substitute from Google Places,
-  importance `SUBSTITUTE_IMPORTANCE` = 2, not in any variant until the scheduler picks it). Owned by
+  importance `null` (only the LLM rates importance; no made-up value), not in any variant until the scheduler
+  picks it). Owned by
   `generated_plan_id` so places cascade with the plan.
 - `plan_variants`: INITIAL and OPTIMIZED, both stored in full (unchanged OPTIMIZED rows are intended).
 - `plan_items`: schedule only: `plan_place_id`, day, start/end time.
@@ -134,15 +135,13 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   `link`, each handler returns `handleNext`; subclasses in `service/impl/optimization`, linked in
   `PlanOptimizationServiceImpl`), then the scheduler (`service/PlanScheduler.schedule(initialItems, issues,
   groundedPlaces, substitutes, travelMode)`, Strategy, see 4d; it does not get the context, which belongs to the
-  checks; the full INITIAL list is passed because the checks remove FATAL items from `context.items()` and the
-  scheduler needs their slots), and saves the
+  checks; it gets the full INITIAL list and the issues), and saves the
   issues on the INITIAL items and the scheduled items as OPTIMIZED (`PlanVariantService.create(planId, items)`,
   cascade), all in one transaction. Design for the thesis: CoR for
   the fact-checking rules, Strategy for the scheduling algorithm.
-- 4a checks. Handlers never change items. `context.items()` is a mutable copy of the INITIAL item
-  list (not `variant.getItems()`): FATAL checks record their issue and remove the item from it, so later checks
-  only see usable items and each item gets one issue; FIXABLE checks only record. At the end it holds the usable
-  items, the scheduler's input. Issues are a `List<ItemIssue>` (`dto/ItemIssue(item, type)`, not entities; no
+- 4a checks. Handlers never change items or `context.items()` (the INITIAL items in `ITEM_ORDER`, nothing is
+  removed); they only add issues. One rule for every check: skip items that already have an issue, so each item
+  gets at most one. The travel check also ignores items with a FATAL issue as the previous stop. Issues are a `List<ItemIssue>` (`dto/ItemIssue(item, type)`, not entities; no
   entity is a hash key), looked up with the protected `OptimizationHandler.findIssue(context, item)` (by item id). One issue per
   item by decision: it is the main reason the item cannot stay as is, the chain order is the priority. Each `PlanItemIssueType` has a `PlanItemIssueSeverity` (enum property, not stored): `FATAL` = the item
   cannot be used (only a substitute can replace it), `FIXABLE` = only its time is wrong. Checks, in chain order:
@@ -208,11 +207,13 @@ only the automatic pipeline is measured. Any failure in the pipeline, also after
 5. Done: Review: LLM-as-judge scoring the variants; part of the pipeline (failure → `FAILED`), no regeneration
    loop; `budgetFit` dropped.
 6. Done: Another LLM provider: Anthropic tried and dropped; OpenAI only (see Architecture).
-7. Finish the optimization step and its UI (the open gaps of step 4; client: INITIAL vs OPTIMIZED, issues,
-   scores).
+7. Finish the optimization step and its UI (the open gaps of step 4):
+   a. Review and update the scheduler.
+   b. Check for more optimization rules to apply.
+   c. Update the UI (client: INITIAL vs OPTIMIZED, issues, scores).
 8. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals.
-9. Prompt versioning on generated plans.
-10. Unit tests and evals in this repo; charts for the thesis from the eval results.
-11. Auth service: authentication via the gateway. No user features (trip members, sharing) for now.
-12. Notifications service with Kafka: emails on plan events.
+9. Auth service: authentication via the gateway. No user features (trip members, sharing) for now.
+10. Notifications service with Kafka: emails on plan events.
+11. Prompt versioning on generated plans.
+12. Unit tests and evals in this repo; charts for the thesis from the eval results.
 13. Infrastructure.

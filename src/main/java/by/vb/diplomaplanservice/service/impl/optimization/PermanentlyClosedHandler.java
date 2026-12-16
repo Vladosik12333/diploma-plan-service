@@ -1,5 +1,6 @@
 package by.vb.diplomaplanservice.service.impl.optimization;
 
+import by.vb.diplomaplanservice.entity.PlanItem;
 import by.vb.diplomaplanservice.entity.enums.PlanItemIssueType;
 import by.vb.diplomaplanservice.dto.ItemIssue;
 import by.vb.diplomaplanservice.dto.OptimizationContext;
@@ -14,17 +15,17 @@ public class PermanentlyClosedHandler extends OptimizationHandler {
 
 	@Override
 	public boolean handle(final OptimizationContext context) {
-		context.items().removeIf(item -> {
-			final Place place = findPlace(context, item.getPlace()).orElse(null);
-
-			if (!CLOSED_STATUSES.contains(place.getBusinessStatus())) {
-				return false;
+		for (final PlanItem item : context.items()) {
+			if (findIssue(context, item).isPresent()) {
+				continue;
 			}
 
-			context.issues().add(new ItemIssue(item, PlanItemIssueType.PERMANENTLY_CLOSED));
+			final Place place = findPlace(context, item.getPlace()).orElse(null);
 
-			return true;
-		});
+			if (CLOSED_STATUSES.contains(place.getBusinessStatus())) {
+				context.issues().add(new ItemIssue(item, PlanItemIssueType.PERMANENTLY_CLOSED));
+			}
+		}
 
 		return handleNext(context);
 	}

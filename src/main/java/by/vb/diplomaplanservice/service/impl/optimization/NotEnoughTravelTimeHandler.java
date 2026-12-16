@@ -3,6 +3,7 @@ package by.vb.diplomaplanservice.service.impl.optimization;
 import by.vb.diplomaplanservice.dto.ItemIssue;
 import by.vb.diplomaplanservice.dto.OptimizationContext;
 import by.vb.diplomaplanservice.entity.PlanItem;
+import by.vb.diplomaplanservice.entity.enums.PlanItemIssueSeverity;
 import by.vb.diplomaplanservice.entity.enums.PlanItemIssueType;
 import by.vb.diplomaplanservice.service.OptimizationHandler;
 import by.vb.diplomaplanservice.util.TravelTimeUtils;
@@ -16,9 +17,13 @@ public class NotEnoughTravelTimeHandler extends OptimizationHandler {
 		PlanItem previous = null;
 
 		for (final PlanItem item : context.items()) {
-			final boolean hasIssue = findIssue(context, item).isPresent();
+			final PlanItemIssueType issue = findIssue(context, item).orElse(null);
 
-			if (!hasIssue && previous != null && previous.getDayDate().equals(item.getDayDate())) {
+			if (issue != null && issue.getSeverity() == PlanItemIssueSeverity.FATAL) {
+				continue;
+			}
+
+			if (issue == null && previous != null && previous.getDayDate().equals(item.getDayDate())) {
 				final Place from = findPlace(context, previous.getPlace()).orElse(null);
 				final Place to = findPlace(context, item.getPlace()).orElse(null);
 				final long gapMinutes = Duration.between(previous.getEndTime(), item.getStartTime()).toMinutes();

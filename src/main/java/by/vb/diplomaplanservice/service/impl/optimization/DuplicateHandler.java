@@ -8,6 +8,7 @@ import by.vb.diplomaplanservice.service.OptimizationHandler;
 import com.google.maps.places.v1.Place;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -15,8 +16,12 @@ import java.util.stream.Collectors;
 public class DuplicateHandler extends OptimizationHandler {
 	@Override
 	public boolean handle(final OptimizationContext context) {
-		final Map<String, PlanItem> keptItems = context.items()
+		final List<PlanItem> checkedItems = context.items()
 				.stream()
+				.filter(item -> findIssue(context, item).isEmpty())
+				.toList();
+
+		final Map<String, PlanItem> keptItems = checkedItems.stream()
 				.collect(Collectors.groupingBy(
 						item -> {
 							final Place place = findPlace(context, item.getPlace()).orElse(null);
@@ -28,17 +33,13 @@ public class DuplicateHandler extends OptimizationHandler {
 												(PlanItem item) -> item.getPlace().getImportance())),
 								Optional::get)));
 
-		context.items().removeIf(item -> {
+		for (final PlanItem item : checkedItems) {
 			final Place place = findPlace(context, item.getPlace()).orElse(null);
 
-			if (keptItems.get(place.getId()) == item) {
-				return false;
+			if (keptItems.get(place.getId()) != item) {
+				context.issues().add(new ItemIssue(item, PlanItemIssueType.DUPLICATE));
 			}
-
-			context.issues().add(new ItemIssue(item, PlanItemIssueType.DUPLICATE));
-
-			return true;
-		});
+		}
 
 		return handleNext(context);
 	}

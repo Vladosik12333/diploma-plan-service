@@ -42,7 +42,7 @@ public class PlanOptimizationServiceImpl implements PlanOptimizationService {
 		final OptimizationContext context = OptimizationContext.builder()
 				.groundedPlaces(groundedPlaces)
 				.travelMode(travelMode)
-				.items(new ArrayList<>(items))
+				.items(items)
 				.issues(new ArrayList<>())
 				.build();
 

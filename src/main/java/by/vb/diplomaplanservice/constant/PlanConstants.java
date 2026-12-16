@@ -13,9 +13,9 @@ public final class PlanConstants {
 			.thenComparing(PlanItem::getId);
 	public static final String MIN_IMPORTANCE = "1";
 	public static final String MAX_IMPORTANCE = "5";
-	public static final int SUBSTITUTE_IMPORTANCE = 2;
 	public static final String MIN_REVIEW_SCORE = "1";
-	public static final String MAX_REVIEW_SCORE = "5";	public static final LocalTime DAY_START = LocalTime.of(8, 0);
+	public static final String MAX_REVIEW_SCORE = "5";
+	public static final LocalTime DAY_START = LocalTime.of(8, 0);
 	public static final LocalTime DAY_END = LocalTime.of(20, 0);
 	public static final int SCHEDULE_STEP_MINUTES = 5;
 	public static final double TRAVEL_DETOUR_FACTOR = 1.3;
