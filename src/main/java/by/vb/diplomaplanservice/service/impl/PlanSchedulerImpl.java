@@ -1,5 +1,6 @@
 package by.vb.diplomaplanservice.service.impl;
 
+import by.vb.diplomaplanservice.constant.PlacesConstants;
 import by.vb.diplomaplanservice.constant.PlanConstants;
 import by.vb.diplomaplanservice.dto.GroundedPlace;
 import by.vb.diplomaplanservice.dto.ItemIssue;
@@ -11,6 +12,7 @@ import by.vb.diplomaplanservice.service.PlanScheduler;
 import by.vb.diplomaplanservice.util.OpeningHoursUtils;
 import by.vb.diplomaplanservice.util.TravelTimeUtils;
 import com.google.maps.places.v1.Place;
+import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -43,7 +45,8 @@ public class PlanSchedulerImpl implements PlanScheduler {
 				previousPlace = null;
 			}
 
-			final List<GroundedPlace> candidates = getCandidates(item, issues, groundedPlaces,
+			final List<GroundedPlace> candidates = getCandidates(item, previousPlace, issues,
+					groundedPlaces,
 					available, travelMode);
 
 			for (final GroundedPlace candidate : candidates) {
@@ -73,7 +76,7 @@ public class PlanSchedulerImpl implements PlanScheduler {
 	}
 
 	private List<GroundedPlace> getCandidates(
-			final PlanItem item, final List<ItemIssue> issues,
+			final PlanItem item, final Place previousPlace, final List<ItemIssue> issues,
 			final List<GroundedPlace> groundedPlaces, final List<GroundedPlace> available,
 			final TravelMode travelMode
 	) {
@@ -89,16 +92,33 @@ public class PlanSchedulerImpl implements PlanScheduler {
 				.findFirst()
 				.orElse(null);
 
+		if (place == null) {
+			return available.stream()
+					.sorted(Comparator.comparingInt(
+							substitute -> TravelTimeUtils.estimateMinutes(previousPlace, substitute.place(), travelMode)))
+					.toList();
+		}
+
 		final List<GroundedPlace> candidates = new ArrayList<>();
 
 		if (issue == null || issue.getSeverity() == PlanItemIssueSeverity.FIXABLE) {
 			candidates.add(new GroundedPlace(item.getPlace(), place));
 		}
 
+		final Comparator<GroundedPlace> sameTypeFirst = Comparator.comparing(
+				substitute -> !substitute.place().getPrimaryType().equals(place.getPrimaryType()));
+		final Comparator<GroundedPlace> nearestFirst = Comparator.comparingInt(
+				substitute -> TravelTimeUtils.estimateMinutes(place, substitute.place(),
+						travelMode));
+
+
+		final boolean isFood = place.getTypesList().contains(PlacesConstants.FOOD_TYPE);
+
 		available.stream()
-				.sorted(Comparator.comparingInt(
-						substitute -> TravelTimeUtils.estimateMinutes(place, substitute.place(),
-								travelMode)))
+				.filter(substitute -> substitute.place()
+						                      .getTypesList()
+						                      .contains(PlacesConstants.FOOD_TYPE) == isFood)
+				.sorted(sameTypeFirst.thenComparing(nearestFirst))
 				.forEach(candidates::add);
 
 		return candidates;
@@ -118,7 +138,8 @@ public class PlanSchedulerImpl implements PlanScheduler {
 		}
 
 		final Duration duration = Duration.between(item.getStartTime(), item.getEndTime());
-		final LocalTime latestStart = PlanConstants.DAY_END.minus(duration);
+		final LocalTime latestStart = ObjectUtils.min(PlanConstants.DAY_END.minus(duration),
+				item.getStartTime().plusMinutes(PlanConstants.MAX_SHIFT_MINUTES));
 
 		LocalTime start = item.getStartTime().isBefore(arrivalAt) ? arrivalAt : item.getStartTime();
 

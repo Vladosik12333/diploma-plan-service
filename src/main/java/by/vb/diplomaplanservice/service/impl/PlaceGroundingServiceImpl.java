@@ -88,9 +88,17 @@ public class PlaceGroundingServiceImpl implements PlaceGroundingService {
 
 		final List<Place> candidates = new ArrayList<>();
 
-		for (final CategoryResponse category : trip.categories()) {
+		final List<String> queries = new ArrayList<>(trip.categories().stream()
+				.map(CategoryResponse::name)
+				.toList());
+
+		if (trip.mealsPerDay() > 0) {
+			queries.add(PlacesConstants.MEAL_SEARCH_CATEGORY);
+		}
+
+		for (final String query : queries) {
 			final SearchTextRequest request = SearchTextRequest.newBuilder()
-					.setTextQuery(PlacesConstants.CATEGORY_SEARCH_TEMPLATE.formatted(category.name(),
+					.setTextQuery(PlacesConstants.CATEGORY_SEARCH_TEMPLATE.formatted(query,
 							location.city(), location.country()))
 					.setLanguageCode(PlacesConstants.LANGUAGE_CODE)
 					.setMaxResultCount(PlacesConstants.SUBSTITUTES_PER_CATEGORY)

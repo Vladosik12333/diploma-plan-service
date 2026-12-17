@@ -18,6 +18,7 @@ public final class PlanConstants {
 	public static final LocalTime DAY_START = LocalTime.of(8, 0);
 	public static final LocalTime DAY_END = LocalTime.of(20, 0);
 	public static final int SCHEDULE_STEP_MINUTES = 5;
+	public static final int MAX_SHIFT_MINUTES = 60;
 	public static final double TRAVEL_DETOUR_FACTOR = 1.3;
 	public static final double WALK_SPEED_KMH = 4.5;
 	public static final double TRANSIT_SPEED_KMH = 20;

@@ -164,7 +164,8 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   importance)`), adds them with `variant.addItem` and saves them by cascade, in one transaction.
 - 4b substitutes, category search only (decided; no nearby search, so they don't
   depend on the issues and are fetched before the chain). `PlaceGroundingService.findSubstitutes(planId, trip,
-  knownPlaces)`: one Text Search per trip category (`"<category> in <city>, <country>"`,
+  knownPlaces)`: one Text Search per trip category, plus `MEAL_SEARCH_CATEGORY` (`restaurants`) when
+  `mealsPerDay > 0` so meal stops have food substitutes (`"<category> in <city>, <country>"`,
   `SUBSTITUTES_PER_CATEGORY` = 5, same bias circle). `PlaceGroundingService` works only with Google data and
   knows nothing about issues. Candidates already grounded in the plan (`knownPlaces`) or found twice are skipped;
   the rest are saved as `plan_places` (`source = SEARCH`, `PlanPlaceService.create(planId, name, googlePlaceId)`,
@@ -180,10 +181,14 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   Timefold Solver twice, Choco Solver and a Guava `RangeSet` variant: too much code or too hard to read; also tried:
   pinning items without issues, which could not make room). One pass per day over the INITIAL items in order,
   with a time cursor (end of the last placed stop; starts at `DAY_START`). Per item the candidates are the item
-  itself (if it has no issue or a FIXABLE one) and then the unused substitutes (nearest to its place first); the
+  itself (if it has no issue or a FIXABLE one) and then the unused substitutes (food only for food: Google `types`
+  contain `FOOD_TYPE` (`food`); same `primaryType` first, then nearest to its place; a `NOT_FOUND` item has no types, so any
+  substitute, all at distance 0); the
   first candidate that fits takes the slot. Fits = the first start from the later of the INITIAL start and the
   arrival (cursor + estimated travel time from the previous stop), searched forward only in
-  `SCHEDULE_STEP_MINUTES` = 5, that ends by `DAY_END` and is within the place's opening hours. Visits never move
+  `SCHEDULE_STEP_MINUTES` = 5, that ends by `DAY_END`, starts at most `MAX_SHIFT_MINUTES` = 60 after the INITIAL
+  start (so one delay drops a stop instead of shifting the rest of the day) and is within the place's opening
+  hours. Visits never move
   earlier (decided: only possible with slack before the INITIAL start), so a place closing before its INITIAL
   visit ends is replaced or dropped. Otherwise the item is dropped. Items without issues keep
   their time unless an earlier change pushes them later. Limitations: items outside `DAY_START`–`DAY_END`
