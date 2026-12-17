@@ -13,4 +13,6 @@
     <include file="db/changelog/changes/008-add-plan-place-source.sql"/>
     <include file="db/changelog/changes/009-replace-plan-reviews.sql"/>
     <include file="db/changelog/changes/010-delete-anthropic-data.sql"/>
+    <include file="db/changelog/changes/011-add-plan-failure.sql"/>
+    <include file="db/changelog/changes/012-plan-failure-reason-type.sql"/>
 </databaseChangeLog>

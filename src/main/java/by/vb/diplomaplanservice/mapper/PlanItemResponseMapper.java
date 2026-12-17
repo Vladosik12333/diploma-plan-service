@@ -29,6 +29,7 @@ public class PlanItemResponseMapper implements Mapper<PlanItem, PlanItemResponse
 				.name(place.getName())
 				.googlePlaceId(place.getGooglePlaceId())
 				.importance(place.getImportance())
+				.source(place.getSource())
 				.startTime(entity.getStartTime())
 				.endTime(entity.getEndTime())
 				.durationMinutes(minutesBetween(entity.getStartTime(), entity.getEndTime()))

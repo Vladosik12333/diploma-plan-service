@@ -179,21 +179,46 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   Routes times may be used later for evaluation only.
 - 4d scheduler: `service/impl/PlanSchedulerImpl`, own code, no library (decided after trying and removing
   Timefold Solver twice, Choco Solver and a Guava `RangeSet` variant: too much code or too hard to read; also tried:
-  pinning items without issues, which could not make room). One pass per day over the INITIAL items in order,
-  with a time cursor (end of the last placed stop; starts at `DAY_START`). Per item the candidates are the item
-  itself (if it has no issue or a FIXABLE one) and then the unused substitutes (food only for food: Google `types`
-  contain `FOOD_TYPE` (`food`); same `primaryType` first, then nearest to its place; a `NOT_FOUND` item has no types, so any
-  substitute, all at distance 0); the
-  first candidate that fits takes the slot. Fits = the first start from the later of the INITIAL start and the
-  arrival (cursor + estimated travel time from the previous stop), searched forward only in
-  `SCHEDULE_STEP_MINUTES` = 5, that ends by `DAY_END`, starts at most `MAX_SHIFT_MINUTES` = 60 after the INITIAL
-  start (so one delay drops a stop instead of shifting the rest of the day) and is within the place's opening
-  hours. Visits never move
-  earlier (decided: only possible with slack before the INITIAL start), so a place closing before its INITIAL
-  visit ends is replaced or dropped. Otherwise the item is dropped. Items without issues keep
-  their time unless an earlier change pushes them later. Limitations: items outside `DAY_START`–`DAY_END`
-  (08:00–20:00) are moved or dropped even without an issue (the prompt allows them; open), items never change
-  day or order, earlier items win.
+  pinning items without issues, which could not make room). Goal: OPTIMIZED is INITIAL with only its problems
+  fixed (decided; not a re-plan, no packing of days). One pass over the INITIAL items in order, with a time
+  cursor (end of the last placed stop) and the previous place, both reset to `DAY_START` and none when the date
+  changes. Per item the candidates are the item itself (if it has no issue or a FIXABLE one) and then the unused
+  substitutes: food only for food (Google `types` contain `FOOD_TYPE` = `food`), same `primaryType` first, then
+  nearest to the item's place. A `NOT_FOUND` item has no Google place, so it gets all substitutes, nearest to the
+  previous stop first. The first candidate that fits takes the slot; otherwise the item is dropped (the cursor
+  does not move, so the next items keep their times). Fits = the first start from the later of the INITIAL
+  start and the arrival (cursor + estimated travel time; a wrap past midnight rejects the candidate), searched
+  forward only in `SCHEDULE_STEP_MINUTES` = 5, that ends by `DAY_END`, starts at most `MAX_SHIFT_MINUTES` = 60
+  after the INITIAL start (one delay drops a stop instead of shifting the rest of the day) and is within the
+  place's opening hours. A substitute takes the replaced item's duration. Items without issues keep their time
+  unless an earlier change pushes them later. See "Limitations and future work".
+
+## Limitations and future work
+
+Known simplifications, kept for the thesis text; candidates for future work.
+
+- Paper differences: no swaps of activities across days (the paper's stage 2); greedy first-fit per day instead
+  of the paper's optimal scheduling of activity subsets; items never change day or order, earlier items and days
+  take the nearest substitutes first.
+- Visits never move earlier, so a place closing before its INITIAL visit ends is replaced or dropped even when
+  slack before it would allow keeping it.
+- Gaps the LLM left itself are not filled, and the slot of a dropped item stays empty (possible `LONG_GAP` rule
+  filled with substitutes, never by shifting the next items).
+- Items outside `DAY_START`–`DAY_END` (08:00–20:00) are moved or dropped even without an issue (the prompt allows
+  them).
+- Travel times are straight-line estimates (geodesic × 1.3 ÷ speed), not routed.
+- Durations come only from the LLM; a substitute takes the replaced item's duration (Places API has no visit
+  length).
+- No food check for `NOT_FOUND` items (no Google types); food detection relies on Google's generic `food` type.
+- Substitutes only from category search (trip interests, plus restaurants when meals are planned); the judge sees
+  them by name only.
+- The UI does not show what changed between the variants (kept/retimed/replaced/dropped), and
+  by decision not even substitutes (`source` is in the response, unused by the client), so it shows no partial trace. Planned: a nullable `plan_items.initial_plan_item_id` set by the scheduler (the INITIAL item
+  whose slot an OPTIMIZED item fills), the change type and the dropped INITIAL items computed in the response
+  mapper; the client only displays them (no diffing by `placeId` in the UI, by decision). Also gives per-plan change
+  counts for the thesis.
+- Opening-hours check ignores holidays; `NOT_ENOUGH_TRAVEL_TIME` counts are a lower bound (one issue per item);
+  name-mismatched Google matches are not checked.
 
 ## Plans
 
@@ -201,6 +226,15 @@ The roadmap of the whole project (all four repos) lives here only. Each item is 
 decided when it is implemented. The thesis compares the LLM draft (INITIAL) with the optimized plan (OPTIMIZED);
 only the automatic pipeline is measured. Any failure in the pipeline, also after the INITIAL variant is saved
 (grounding, checks, review), marks the plan `FAILED` (by decision); the saved variants stay.
+`GeneratedPlanService.markFailed(planId, reason)` stores `failed_status` (the step the plan was at) and
+`failure_reason`
+(`PlanFailureReason`, migrations `011-add-plan-failure.sql` and `012-plan-failure-reason-type.sql`; the exception
+itself only goes to the log). The worker picks the reason from the exception type: `LlmException` without a cause
+(empty or schema-invalid response) → `LLM_INVALID_RESPONSE`, with a cause (the call threw: network, auth, quota, 5xx,
+unparseable output) → `LLM_CALL_FAILED`, gax `ApiException` (Places) → `PLACES_UNAVAILABLE`, anything else →
+`INTERNAL`; plans found unfinished at startup → `INTERRUPTED`. The plan
+response also returns `finishedAt` (`updated_at`, once final; nothing updates a final plan) and `generationSeconds`
+(`created_at` → `updated_at`, once final) and each item's place `source`.
 
 1. Done: provider/model per stage and the dedicated plan generation executor (see Architecture).
 2. Done: Trip input: budget removed, meals per day added (trip-service, here, client).
@@ -209,18 +243,24 @@ only the automatic pipeline is measured. Any failure in the pipeline, also after
    a. Checks: fact-check INITIAL against the grounded data, record issues with severity.
    b. Substitutes: retrieve alternative places from Google Places.
    c. Travel times: estimated from distance and travel mode (no Routes API).
-   d. Scheduler: build OPTIMIZED from usable INITIAL items and substitutes, as close to INITIAL as possible
+   d. Scheduler: build OPTIMIZED from usable INITIAL items and substitutes, fixing only INITIAL's problems
       (own greedy scheduler).
 5. Done: Review: LLM-as-judge scoring the variants; part of the pipeline (failure → `FAILED`), no regeneration
    loop; `budgetFit` dropped.
 6. Done: Another LLM provider: Anthropic tried and dropped; OpenAI only (see Architecture).
-7. Finish the optimization step and its UI (the open gaps of step 4):
-   a. Review and update the scheduler.
-   b. Check for more optimization rules to apply.
-   c. Update the UI (client: INITIAL vs OPTIMIZED, issues, scores).
+7. Done: Finish the optimization step and its UI (the open gaps of step 4):
+   a. Done: Review and update the scheduler.
+   b. Done: Check for more optimization rules to apply (rules match the paper's constraints; the rest is in
+      "Limitations and future work").
+   c. Done: Update the UI (client: INITIAL vs OPTIMIZED, issues, scores): issue tags by severity, Google Maps
+      links, review comparison table, provider, start/finish/duration, failed step and failure reason type. Marking
+      what changed between the variants is moved to "Limitations and future work". GeoNames attribution in the
+      client is dropped for now.
 8. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals.
 9. Auth service: authentication via the gateway. No user features (trip members, sharing) for now.
 10. Notifications service with Kafka: emails on plan events.
-11. Prompt versioning on generated plans.
-12. Unit tests and evals in this repo; charts for the thesis from the eval results.
-13. Infrastructure.
+11. Unit tests and evals in this repo (running the pipeline on test trips and exporting the results), with
+    prompt versioning first: each prompt's version saved on `generated_plans` and `plan_reviews`, so eval runs
+    stay comparable across prompt changes. The thesis itself (text, charts, analysis) is out of scope of this
+    plan, which covers only the software.
+12. Infrastructure.

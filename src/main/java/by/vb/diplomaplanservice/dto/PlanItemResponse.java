@@ -1,6 +1,7 @@
 package by.vb.diplomaplanservice.dto;
 
 import by.vb.diplomaplanservice.entity.enums.PlanItemIssueType;
+import by.vb.diplomaplanservice.entity.enums.PlanPlaceSource;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -15,6 +16,7 @@ public record PlanItemResponse(
 	String name,
 	String googlePlaceId,
 	Integer importance,
+	PlanPlaceSource source,
 	LocalTime startTime,
 	LocalTime endTime,
 	Integer durationMinutes,

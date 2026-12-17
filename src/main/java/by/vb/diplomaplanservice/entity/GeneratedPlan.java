@@ -2,6 +2,7 @@ package by.vb.diplomaplanservice.entity;
 
 import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
 import by.vb.diplomaplanservice.entity.enums.LlmProvider;
+import by.vb.diplomaplanservice.entity.enums.PlanFailureReason;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -43,6 +44,14 @@ public class GeneratedPlan {
 
 	@Column(nullable = false, length = 100)
 	private String model;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "failed_status", length = 20)
+	private GenerationStatus failedStatus;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "failure_reason", length = 30)
+	private PlanFailureReason failureReason;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)

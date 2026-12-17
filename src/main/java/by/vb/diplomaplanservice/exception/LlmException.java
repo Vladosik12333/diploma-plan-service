@@ -1,7 +1,9 @@
 package by.vb.diplomaplanservice.exception;
 
 import by.vb.diplomaplanservice.entity.enums.LlmCallType;
+import lombok.Getter;
 
+@Getter
 public class LlmException extends RuntimeException {
 	private final LlmCallType type;
 
@@ -15,7 +17,4 @@ public class LlmException extends RuntimeException {
 		this.type = type;
 	}
 
-	public LlmCallType getType() {
-		return type;
-	}
 }

@@ -6,6 +6,7 @@ import by.vb.diplomaplanservice.dto.GeneratedPlanSummaryResponse;
 import by.vb.diplomaplanservice.entity.GeneratedPlan;
 import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
 import by.vb.diplomaplanservice.entity.enums.LlmProvider;
+import by.vb.diplomaplanservice.entity.enums.PlanFailureReason;
 import by.vb.diplomaplanservice.exception.ApiException;
 import by.vb.diplomaplanservice.mapper.GeneratedPlanResponseMapper;
 import by.vb.diplomaplanservice.mapper.GeneratedPlanSummaryResponseMapper;
@@ -34,12 +35,16 @@ public class GeneratedPlanServiceImpl implements GeneratedPlanService {
 
 	@Override
 	@Transactional
-	public GeneratedPlanSummaryResponse create(final Long userId, final GeneratePlanRequest request,
-			final String model) {
+	public GeneratedPlanSummaryResponse create(
+			final Long userId, final GeneratePlanRequest request,
+			final String model
+	) {
 		final Long tripId = request.tripId();
 
-		if (generatedPlanRepository.existsByTripIdAndStatusNotIn(tripId, GenerationStatus.FINAL_STATUSES)) {
-			throw new ApiException(HttpStatus.CONFLICT, "A plan is already being generated for this trip");
+		if (generatedPlanRepository.existsByTripIdAndStatusNotIn(tripId,
+				GenerationStatus.FINAL_STATUSES)) {
+			throw new ApiException(HttpStatus.CONFLICT,
+					"A plan is already being generated for this trip");
 		}
 
 		final GeneratedPlan plan = new GeneratedPlan();
@@ -56,7 +61,8 @@ public class GeneratedPlanServiceImpl implements GeneratedPlanService {
 			return generatedPlanSummaryResponseMapper.mapTo(saved);
 		} catch (final DataIntegrityViolationException e) {
 			log.warn("Concurrent plan generation rejected. tripId={}", tripId);
-			throw new ApiException(HttpStatus.CONFLICT, "A plan is already being generated for this trip", e);
+			throw new ApiException(HttpStatus.CONFLICT,
+					"A plan is already being generated for this trip", e);
 		}
 	}
 
@@ -70,6 +76,21 @@ public class GeneratedPlanServiceImpl implements GeneratedPlanService {
 		generatedPlanRepository.save(plan);
 
 		log.info("Plan status changed. planId={}, status={}", planId, status);
+	}
+
+	@Override
+	@Transactional
+	public void markFailed(final Long planId, final PlanFailureReason reason) {
+		final GeneratedPlan plan = generatedPlanRepository.findById(planId)
+				.orElseThrow(() -> new IllegalStateException("Plan not found"));
+		final GenerationStatus failedStatus = plan.getStatus();
+
+		plan.setFailedStatus(failedStatus);
+		plan.setFailureReason(reason);
+		plan.setStatus(GenerationStatus.FAILED);
+		generatedPlanRepository.save(plan);
+
+		log.info("Plan failed. planId={}, failedStatus={}, reason={}", planId, failedStatus, reason);
 	}
 
 	@Override
@@ -101,9 +122,14 @@ public class GeneratedPlanServiceImpl implements GeneratedPlanService {
 	@EventListener(ApplicationReadyEvent.class)
 	@Transactional
 	public void failInterruptedGenerations() {
-		final List<GeneratedPlan> interrupted = generatedPlanRepository.findAllByStatusNotIn(GenerationStatus.FINAL_STATUSES);
+		final List<GeneratedPlan> interrupted = generatedPlanRepository.findAllByStatusNotIn(
+				GenerationStatus.FINAL_STATUSES);
 
-		interrupted.forEach(plan -> plan.setStatus(GenerationStatus.FAILED));
+		interrupted.forEach(plan -> {
+			plan.setFailedStatus(plan.getStatus());
+			plan.setFailureReason(PlanFailureReason.INTERRUPTED);
+			plan.setStatus(GenerationStatus.FAILED);
+		});
 		generatedPlanRepository.saveAll(interrupted);
 
 		if (!interrupted.isEmpty()) {
