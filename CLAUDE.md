@@ -181,9 +181,11 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   pinning items without issues, which could not make room). One pass per day over the INITIAL items in order,
   with a time cursor (end of the last placed stop; starts at `DAY_START`). Per item the candidates are the item
   itself (if it has no issue or a FIXABLE one) and then the unused substitutes (nearest to its place first); the
-  first candidate that fits takes the slot. Fits = the start nearest the INITIAL start (searched both ways in
-  `SCHEDULE_STEP_MINUTES` = 5) that is not before cursor + estimated travel time from the previous stop, ends by
-  `DAY_END` and is within the place's opening hours. Otherwise the item is dropped. Items without issues keep
+  first candidate that fits takes the slot. Fits = the first start from the later of the INITIAL start and the
+  arrival (cursor + estimated travel time from the previous stop), searched forward only in
+  `SCHEDULE_STEP_MINUTES` = 5, that ends by `DAY_END` and is within the place's opening hours. Visits never move
+  earlier (decided: only possible with slack before the INITIAL start), so a place closing before its INITIAL
+  visit ends is replaced or dropped. Otherwise the item is dropped. Items without issues keep
   their time unless an earlier change pushes them later. Limitations: items outside `DAY_START`–`DAY_END`
   (08:00–20:00) are moved or dropped even without an issue (the prompt allows them; open), items never change
   day or order, earlier items win.
