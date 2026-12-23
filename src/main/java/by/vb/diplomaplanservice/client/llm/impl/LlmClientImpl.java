@@ -4,6 +4,7 @@ import by.vb.diplomaplanservice.client.llm.LlmClient;
 import by.vb.diplomaplanservice.entity.enums.LlmCallStatus;
 import by.vb.diplomaplanservice.entity.enums.LlmCallType;
 import by.vb.diplomaplanservice.entity.enums.LlmProvider;
+import by.vb.diplomaplanservice.entity.enums.PlanFailureReason;
 import by.vb.diplomaplanservice.exception.LlmException;
 import by.vb.diplomaplanservice.service.LlmJournalService;
 import com.networknt.schema.Error;
@@ -57,13 +58,15 @@ public class LlmClientImpl implements LlmClient {
 			chatResponse = response.response();
 
 			if (response.entity() == null) {
-				throw new LlmException(type, "LLM returned an empty " + type + " response");
+				throw new LlmException(type, PlanFailureReason.LLM_INVALID_RESPONSE,
+						"LLM returned an empty " + type + " response");
 			}
 
 			final List<Error> errors = validate(chatResponse, responseType);
 
 			if (!errors.isEmpty()) {
-				throw new LlmException(type, "LLM returned an invalid " + type + " response: "
+				throw new LlmException(type, PlanFailureReason.LLM_INVALID_RESPONSE,
+						"LLM returned an invalid " + type + " response: "
 						+ errors.stream().map(Error::getMessage).collect(Collectors.joining("; ")));
 			}
 
@@ -75,7 +78,7 @@ public class LlmClientImpl implements LlmClient {
 			throw e;
 		} catch (final RuntimeException e) {
 			error = e;
-			throw new LlmException(type, "LLM " + type + " call failed", e);
+			throw new LlmException(type, PlanFailureReason.LLM_CALL_FAILED, "LLM " + type + " call failed", e);
 		} finally {
 			journal(planId, type, model, prompt, chatResponse, status, System.currentTimeMillis() - startedAt,
 					error);

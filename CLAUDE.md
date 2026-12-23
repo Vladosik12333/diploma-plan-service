@@ -229,10 +229,12 @@ only the automatic pipeline is measured. Any failure in the pipeline, also after
 `GeneratedPlanService.markFailed(planId, reason)` stores `failed_status` (the step the plan was at) and
 `failure_reason`
 (`PlanFailureReason`, migrations `011-add-plan-failure.sql` and `012-plan-failure-reason-type.sql`; the exception
-itself only goes to the log). The worker picks the reason from the exception type: `LlmException` without a cause
-(empty or schema-invalid response) → `LLM_INVALID_RESPONSE`, with a cause (the call threw: network, auth, quota, 5xx,
-unparseable output) → `LLM_CALL_FAILED`, gax `ApiException` (Places) → `PLACES_UNAVAILABLE`, anything else →
-`INTERNAL`; plans found unfinished at startup → `INTERRUPTED`. The plan
+itself only goes to the log). The reason is set where the failure happens: the abstract
+`exception/PlanGenerationException` carries it, and its subclasses are thrown by the failing step: `LlmException`
+from `LlmClientImpl` (`LLM_INVALID_RESPONSE` for an empty or schema-invalid response, `LLM_CALL_FAILED` when the call
+threw: network, auth, quota, 5xx, unparseable output) and `PlacesException` from `PlaceGroundingServiceImpl` (wraps
+gax `ApiException`, `PLACES_UNAVAILABLE`). The worker only reads `getReason()`; any other exception → `INTERNAL`;
+plans found unfinished at startup → `INTERRUPTED`. The plan
 response also returns `finishedAt` (`updated_at`, once final; nothing updates a final plan) and `generationSeconds`
 (`created_at` → `updated_at`, once final) and each item's place `source`.
 
@@ -256,7 +258,10 @@ response also returns `finishedAt` (`updated_at`, once final; nothing updates a 
       links, review comparison table, provider, start/finish/duration, failed step and failure reason type. Marking
       what changed between the variants is moved to "Limitations and future work". GeoNames attribution in the
       client is dropped for now.
-8. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals.
+8. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals. First:
+   a. Done: Rework exceptions: classify failures where they happen (`PlanGenerationException` hierarchy).
+   b. Scheduler: a dropped item leaves an empty slot, shown as travel ("3 h 30 min by public transport" for a
+      ~20 min trip).
 9. Auth service: authentication via the gateway. No user features (trip members, sharing) for now.
 10. Notifications service with Kafka: emails on plan events.
 11. Unit tests and evals in this repo (running the pipeline on test trips and exporting the results), with

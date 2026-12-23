@@ -11,7 +11,7 @@ import by.vb.diplomaplanservice.entity.PlanVariant;
 import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
 import by.vb.diplomaplanservice.entity.enums.LlmCallType;
 import by.vb.diplomaplanservice.entity.enums.PlanFailureReason;
-import by.vb.diplomaplanservice.exception.LlmException;
+import by.vb.diplomaplanservice.exception.PlanGenerationException;
 import by.vb.diplomaplanservice.service.GeneratedPlanService;
 import by.vb.diplomaplanservice.service.PlaceGroundingService;
 import by.vb.diplomaplanservice.service.PlanGenerationWorker;
@@ -19,7 +19,6 @@ import by.vb.diplomaplanservice.service.PlanOptimizationService;
 import by.vb.diplomaplanservice.service.PlanReviewService;
 import by.vb.diplomaplanservice.service.PlanVariantService;
 import lombok.RequiredArgsConstructor;
-import com.google.api.gax.rpc.ApiException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -75,17 +74,15 @@ public class PlanGenerationWorkerImpl implements PlanGenerationWorker {
 
 			generatedPlanService.updateStatus(planId, GenerationStatus.DONE);
 
-		} catch (final Exception e) {
+		} catch (final PlanGenerationException e) {
 			log.error("Plan generation failed. planId={}, generationModel={}, reviewModel={}",
 					planId, generationModel, reviewModel, e);
-			final PlanFailureReason reason = switch (e) {
-				case final LlmException llm when llm.getCause() == null -> PlanFailureReason.LLM_INVALID_RESPONSE;
-				case final LlmException _ -> PlanFailureReason.LLM_CALL_FAILED;
-				case final ApiException _ -> PlanFailureReason.PLACES_UNAVAILABLE;
-				default -> PlanFailureReason.INTERNAL;
-			};
-
-			generatedPlanService.markFailed(planId, reason);
+			generatedPlanService.markFailed(planId, e.getReason());
+		} catch (final Exception e) {
+			log.error("Plan generation failed with generic error. planId={}, generationModel={}, " +
+			          "reviewModel={}",
+					planId, generationModel, reviewModel, e);
+			generatedPlanService.markFailed(planId, PlanFailureReason.INTERNAL);
 		}
 	}
 }

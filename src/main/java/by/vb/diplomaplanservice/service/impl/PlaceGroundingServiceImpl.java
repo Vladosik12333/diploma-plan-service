@@ -8,8 +8,10 @@ import by.vb.diplomaplanservice.dto.trip.TripResponse;
 import by.vb.diplomaplanservice.entity.PlanItem;
 import by.vb.diplomaplanservice.entity.PlanPlace;
 import by.vb.diplomaplanservice.entity.PlanVariant;
+import by.vb.diplomaplanservice.exception.PlacesException;
 import by.vb.diplomaplanservice.service.PlaceGroundingService;
 import by.vb.diplomaplanservice.service.PlanPlaceService;
+import com.google.api.gax.rpc.ApiException;
 import com.google.maps.places.v1.Circle;
 import com.google.maps.places.v1.Place;
 import com.google.maps.places.v1.PlacesClient;
@@ -61,7 +63,13 @@ public class PlaceGroundingServiceImpl implements PlaceGroundingService {
 									.setRadius(PlacesConstants.SEARCH_RADIUS_METERS)))
 					.build();
 
-			final List<Place> found = placesClient.searchText(request).getPlacesList();
+			final List<Place> found;
+
+			try {
+				found = placesClient.searchText(request).getPlacesList();
+			} catch (final ApiException e) {
+				throw new PlacesException("Places search failed for place " + place.getId(), e);
+			}
 
 			if (!found.isEmpty()) {
 				grounded.add(new GroundedPlace(place, found.getFirst()));
@@ -108,9 +116,11 @@ public class PlaceGroundingServiceImpl implements PlaceGroundingService {
 									.setRadius(PlacesConstants.SEARCH_RADIUS_METERS)))
 					.build();
 
-			final List<Place> found = placesClient.searchText(request).getPlacesList();
-
-			candidates.addAll(found);
+			try {
+				candidates.addAll(placesClient.searchText(request).getPlacesList());
+			} catch (final ApiException e) {
+				throw new PlacesException("Places search failed for category " + query, e);
+			}
 		}
 
 		final Set<String> seen = knownPlaces.stream()
