@@ -229,6 +229,11 @@ Known simplifications, kept for the thesis text; candidates for future work.
   fields, and a check was left out to keep the scope small. The scheduler can then place stops out of order.
 - Opening-hours check ignores holidays; `NOT_ENOUGH_TRAVEL_TIME` counts are a lower bound (one issue per item);
   name-mismatched Google matches are not checked.
+- HITL is minimal: the user can only regenerate, without telling the LLM what to change. Designed, not built: an
+  optional `feedback` on the generate request (stored on `generated_plans`); the plan prompt then also gets the
+  trip's latest `DONE` plan (its OPTIMIZED stops, one line each) and the feedback, with an instruction to change only
+  what was asked; the rest of the pipeline stays as is. The LLM may still change more than asked, and nothing checks
+  that the feedback was followed.
 
 ## Plans
 
@@ -268,7 +273,9 @@ response also returns `finishedAt` (`updated_at`, once final; nothing updates a 
       links, review comparison table, provider, start/finish/duration, failed step and failure reason type. Marking
       what changed between the variants is moved to "Limitations and future work". GeoNames attribution is not in
       the client, by decision: GeoNames is credited in the thesis's references.
-8. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals. First:
+8. Done: Human feedback loop (HITL), minimal version: the user generates a plan, evaluates it (both variants,
+   issues, review scores) and can generate a new one for the same trip ("Plan Revision N" tabs). Not part of the
+   evals. Revising a plan with written feedback is moved to "Limitations and future work". Groundwork done here:
    a. Done: Rework exceptions: classify failures where they happen (`PlanGenerationException` hierarchy).
    b. Done: A dropped item's empty slot was shown as travel; the scheduler now stores its travel estimate and the
       client shows the rest of the gap as free time.
@@ -283,3 +290,4 @@ response also returns `finishedAt` (`updated_at`, once final; nothing updates a 
     stay comparable across prompt changes. The thesis itself (text, charts, analysis) is out of scope of this
     plan, which covers only the software.
 12. Infrastructure.
+13. Review and refactor the codebase (all four repos).
