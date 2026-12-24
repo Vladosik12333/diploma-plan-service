@@ -64,7 +64,7 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   `{items:{i | ...}; separator=...}` fail Spring AI's variable validation). `LlmClientImpl.call` sends the `Prompt`,
   parses with `responseEntity(type, EntityParamSpec::validateSchema)`, re-validates the final JSON against the same
   schema (Spring's advisor does not throw when retries run out), throws `LlmException`, and journals in `finally`.
-- LLM response records (`dto/llm/response`) carry the rules as `@Schema`/`@ArraySchema` (Spring AI reads
+- LLM response records (`dto/llm`, `*Response`) carry the rules as `@Schema`/`@ArraySchema` (Spring AI reads
   Swagger annotations, not Jakarta Validation). Services after the client trust the data: no silent coercion.
   `LocalTime` fields use `@Schema(implementation = String.class, pattern = TIME_REGEX)`: the default
   `format: time` means RFC 3339 with offset, and OpenAI strict mode then returns `12:30:00.000Z`.
@@ -105,8 +105,8 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   the wording of each type is a legend in `review-system.st`, not in Java); the judge treats them as visits that cannot happen and does not look for
   other problems. Not sent, by decision: Google data (ToS; the issue marks carry our own conclusions),
   unused substitutes (substitutes are judged by name only, a limitation). It scores both plans 1–5 (no summary,
-  by decision) on `preferenceFit`, `variety`, `pacing`, `coherence`, `overall` (`LlmPlanReview` with `optimized`
-  and `initial` `LlmPlanScores`; the worker saves each with `PlanReviewService.create(variant, model, scores)`). The two
+  by decision) on `preferenceFit`, `variety`, `pacing`, `coherence`, `overall` (`LlmPlanReviewResponse` with `optimized`
+  and `initial` `LlmPlanScoresResponse`; the worker saves each with `PlanReviewService.create(variant, model, scores)`). The two
   fields share one type, so the schema uses `$ref`; they have no `@JsonPropertyDescription` because OpenAI
   rejects keywords next to `$ref`. Tried and dropped: separate calls per variant, pairwise
   A/B/TIE with a swapped call, blind A/B in one call without issue marks (scored the "richer" but infeasible
@@ -266,12 +266,16 @@ response also returns `finishedAt` (`updated_at`, once final; nothing updates a 
       "Limitations and future work").
    c. Done: Update the UI (client: INITIAL vs OPTIMIZED, issues, scores): issue tags by severity, Google Maps
       links, review comparison table, provider, start/finish/duration, failed step and failure reason type. Marking
-      what changed between the variants is moved to "Limitations and future work". GeoNames attribution in the
-      client is dropped for now.
+      what changed between the variants is moved to "Limitations and future work". GeoNames attribution is not in
+      the client, by decision: GeoNames is credited in the thesis's references.
 8. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals. First:
    a. Done: Rework exceptions: classify failures where they happen (`PlanGenerationException` hierarchy).
    b. Done: A dropped item's empty slot was shown as travel; the scheduler now stores its travel estimate and the
       client shows the rest of the gap as free time.
+   c. Done: Scheduler tries earlier starts too (closest to INITIAL first) and has no shift limit
+      (`MAX_SHIFT_MINUTES` removed).
+   d. Done: Travel constants checked against published figures; car 20 km/h + 5 min parking.
+   e. Done: Constants split by area (`LlmSchemaConstants`, `ScheduleConstants`, `TravelConstants`).
 9. Auth service: authentication via the gateway. No user features (trip members, sharing) for now.
 10. Notifications service with Kafka: emails on plan events.
 11. Unit tests and evals in this repo (running the pipeline on test trips and exporting the results), with

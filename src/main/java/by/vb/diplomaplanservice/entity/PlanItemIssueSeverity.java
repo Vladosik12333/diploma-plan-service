@@ -1,4 +1,4 @@
-package by.vb.diplomaplanservice.entity.enums;
+package by.vb.diplomaplanservice.entity;
 
 public enum PlanItemIssueSeverity {
 	FATAL,

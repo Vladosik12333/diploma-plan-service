@@ -1,6 +1,6 @@
 package by.vb.diplomaplanservice.client.llm;
 
-import by.vb.diplomaplanservice.entity.enums.LlmCallType;
+import by.vb.diplomaplanservice.entity.LlmCallType;
 import org.springframework.ai.chat.messages.Message;
 
 import java.util.List;

@@ -1,7 +1,7 @@
 package by.vb.diplomaplanservice.service.impl.optimization;
 
 import by.vb.diplomaplanservice.entity.PlanItem;
-import by.vb.diplomaplanservice.entity.enums.PlanItemIssueType;
+import by.vb.diplomaplanservice.entity.PlanItemIssueType;
 import by.vb.diplomaplanservice.dto.ItemIssue;
 import by.vb.diplomaplanservice.dto.OptimizationContext;
 import by.vb.diplomaplanservice.service.OptimizationHandler;

@@ -4,8 +4,8 @@ import by.vb.diplomaplanservice.dto.GeneratePlanRequest;
 import by.vb.diplomaplanservice.dto.GeneratedPlanResponse;
 import by.vb.diplomaplanservice.dto.GeneratedPlanSummaryResponse;
 import by.vb.diplomaplanservice.entity.GeneratedPlan;
-import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
-import by.vb.diplomaplanservice.entity.enums.PlanFailureReason;
+import by.vb.diplomaplanservice.entity.GenerationStatus;
+import by.vb.diplomaplanservice.entity.PlanFailureReason;
 
 import java.util.List;
 

@@ -1,4 +1,4 @@
-package by.vb.diplomaplanservice.entity.enums;
+package by.vb.diplomaplanservice.entity;
 
 import java.util.Set;
 

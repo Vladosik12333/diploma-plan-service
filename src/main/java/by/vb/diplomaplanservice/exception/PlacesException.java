@@ -1,6 +1,6 @@
 package by.vb.diplomaplanservice.exception;
 
-import by.vb.diplomaplanservice.entity.enums.PlanFailureReason;
+import by.vb.diplomaplanservice.entity.PlanFailureReason;
 
 public class PlacesException extends PlanGenerationException {
 	public PlacesException(final String message, final Throwable cause) {

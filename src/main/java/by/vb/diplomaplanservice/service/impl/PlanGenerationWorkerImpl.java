@@ -4,13 +4,13 @@ import by.vb.diplomaplanservice.client.llm.LlmClient;
 import by.vb.diplomaplanservice.client.llm.PromptFactory;
 import by.vb.diplomaplanservice.constant.PlanConstants;
 import by.vb.diplomaplanservice.dto.GroundedPlace;
-import by.vb.diplomaplanservice.dto.llm.response.LlmPlan;
-import by.vb.diplomaplanservice.dto.llm.response.LlmPlanReview;
+import by.vb.diplomaplanservice.dto.llm.LlmPlanResponse;
+import by.vb.diplomaplanservice.dto.llm.LlmPlanReviewResponse;
 import by.vb.diplomaplanservice.dto.trip.TripResponse;
 import by.vb.diplomaplanservice.entity.PlanVariant;
-import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
-import by.vb.diplomaplanservice.entity.enums.LlmCallType;
-import by.vb.diplomaplanservice.entity.enums.PlanFailureReason;
+import by.vb.diplomaplanservice.entity.GenerationStatus;
+import by.vb.diplomaplanservice.entity.LlmCallType;
+import by.vb.diplomaplanservice.entity.PlanFailureReason;
 import by.vb.diplomaplanservice.exception.PlanGenerationException;
 import by.vb.diplomaplanservice.service.GeneratedPlanService;
 import by.vb.diplomaplanservice.service.PlaceGroundingService;
@@ -47,8 +47,8 @@ public class PlanGenerationWorkerImpl implements PlanGenerationWorker {
 		try {
 			generatedPlanService.updateStatus(planId, GenerationStatus.GENERATING);
 
-			final LlmPlan llmPlan = llmClient.call(planId, LlmCallType.PLAN, generationModel,
-					promptFactory.planPrompt(trip), LlmPlan.class);
+			final LlmPlanResponse llmPlan = llmClient.call(planId, LlmCallType.PLAN, generationModel,
+					promptFactory.planPrompt(trip), LlmPlanResponse.class);
 
 			final PlanVariant initial = planVariantService.create(planId, llmPlan);
 
@@ -65,8 +65,8 @@ public class PlanGenerationWorkerImpl implements PlanGenerationWorker {
 
 			generatedPlanService.updateStatus(planId, GenerationStatus.REVIEWING);
 
-			final LlmPlanReview llmReview = llmClient.call(planId, LlmCallType.REVIEW, reviewModel,
-					promptFactory.reviewPrompt(trip, optimized, initial), LlmPlanReview.class);
+			final LlmPlanReviewResponse llmReview = llmClient.call(planId, LlmCallType.REVIEW, reviewModel,
+					promptFactory.reviewPrompt(trip, optimized, initial), LlmPlanReviewResponse.class);
 
 			planReviewService.create(optimized, reviewModel, llmReview.optimized());
 

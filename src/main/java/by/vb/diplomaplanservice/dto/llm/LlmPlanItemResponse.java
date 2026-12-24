@@ -1,4 +1,4 @@
-package by.vb.diplomaplanservice.dto.llm.response;
+package by.vb.diplomaplanservice.dto.llm;
 
 import by.vb.diplomaplanservice.constant.LlmSchemaConstants;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
@@ -8,7 +8,7 @@ import java.time.LocalTime;
 import lombok.Builder;
 
 @Builder
-public record LlmPlanItem(
+public record LlmPlanItemResponse(
 	@JsonPropertyDescription("Official name of a real, existing place, as it appears on Google Maps")
 	@Schema(minLength = LlmSchemaConstants.PLACE_NAME_MIN_LENGTH, maxLength = LlmSchemaConstants.PLACE_NAME_MAX_LENGTH, pattern = LlmSchemaConstants.NOT_BLANK_PATTERN)
 	String name,

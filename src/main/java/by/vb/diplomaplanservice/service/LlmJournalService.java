@@ -1,9 +1,9 @@
 package by.vb.diplomaplanservice.service;
 
 import by.vb.diplomaplanservice.entity.LlmJournal;
-import by.vb.diplomaplanservice.entity.enums.LlmCallStatus;
-import by.vb.diplomaplanservice.entity.enums.LlmCallType;
-import by.vb.diplomaplanservice.entity.enums.LlmProvider;
+import by.vb.diplomaplanservice.entity.LlmCallStatus;
+import by.vb.diplomaplanservice.entity.LlmCallType;
+import by.vb.diplomaplanservice.entity.LlmProvider;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 

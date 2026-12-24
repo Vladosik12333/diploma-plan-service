@@ -1,7 +1,7 @@
 package by.vb.diplomaplanservice.exception;
 
-import by.vb.diplomaplanservice.entity.enums.LlmCallType;
-import by.vb.diplomaplanservice.entity.enums.PlanFailureReason;
+import by.vb.diplomaplanservice.entity.LlmCallType;
+import by.vb.diplomaplanservice.entity.PlanFailureReason;
 import lombok.Getter;
 
 @Getter

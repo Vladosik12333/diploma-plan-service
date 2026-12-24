@@ -1,9 +1,9 @@
 package by.vb.diplomaplanservice.service.impl;
 
-import by.vb.diplomaplanservice.dto.llm.response.LlmPlan;
+import by.vb.diplomaplanservice.dto.llm.LlmPlanResponse;
 import by.vb.diplomaplanservice.entity.PlanItem;
 import by.vb.diplomaplanservice.entity.PlanVariant;
-import by.vb.diplomaplanservice.entity.enums.PlanVariantType;
+import by.vb.diplomaplanservice.entity.PlanVariantType;
 import by.vb.diplomaplanservice.repository.PlanVariantRepository;
 import by.vb.diplomaplanservice.service.GeneratedPlanService;
 import by.vb.diplomaplanservice.service.PlanItemService;
@@ -26,7 +26,7 @@ public class PlanVariantServiceImpl implements PlanVariantService {
 
 	@Override
 	@Transactional
-	public PlanVariant create(final Long planId, final LlmPlan llmPlan) {
+	public PlanVariant create(final Long planId, final LlmPlanResponse llmPlan) {
 		final PlanVariant variant = new PlanVariant();
 
 		variant.setGeneratedPlan(generatedPlanService.getReference(planId));

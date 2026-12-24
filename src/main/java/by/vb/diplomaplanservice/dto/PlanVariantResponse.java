@@ -1,6 +1,6 @@
 package by.vb.diplomaplanservice.dto;
 
-import by.vb.diplomaplanservice.entity.enums.PlanVariantType;
+import by.vb.diplomaplanservice.entity.PlanVariantType;
 
 import java.util.List;
 import lombok.Builder;

@@ -1,4 +1,4 @@
-package by.vb.diplomaplanservice.dto.llm.response;
+package by.vb.diplomaplanservice.dto.llm;
 
 import by.vb.diplomaplanservice.constant.LlmSchemaConstants;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
@@ -8,9 +8,9 @@ import java.util.List;
 import lombok.Builder;
 
 @Builder
-public record LlmPlan(
+public record LlmPlanResponse(
 	@JsonPropertyDescription("One entry per trip date, in chronological order")
 	@ArraySchema(minItems = LlmSchemaConstants.MIN_PLAN_DAYS)
-	List<LlmPlanDay> days
+	List<LlmPlanDayResponse> days
 ) {
 }

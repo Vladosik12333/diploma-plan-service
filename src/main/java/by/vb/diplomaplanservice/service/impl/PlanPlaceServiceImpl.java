@@ -1,7 +1,7 @@
 package by.vb.diplomaplanservice.service.impl;
 
 import by.vb.diplomaplanservice.entity.PlanPlace;
-import by.vb.diplomaplanservice.entity.enums.PlanPlaceSource;
+import by.vb.diplomaplanservice.entity.PlanPlaceSource;
 import by.vb.diplomaplanservice.repository.PlanPlaceRepository;
 import by.vb.diplomaplanservice.service.GeneratedPlanService;
 import by.vb.diplomaplanservice.service.PlanPlaceService;

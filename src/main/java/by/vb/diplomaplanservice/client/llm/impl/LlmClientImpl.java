@@ -1,10 +1,10 @@
 package by.vb.diplomaplanservice.client.llm.impl;
 
 import by.vb.diplomaplanservice.client.llm.LlmClient;
-import by.vb.diplomaplanservice.entity.enums.LlmCallStatus;
-import by.vb.diplomaplanservice.entity.enums.LlmCallType;
-import by.vb.diplomaplanservice.entity.enums.LlmProvider;
-import by.vb.diplomaplanservice.entity.enums.PlanFailureReason;
+import by.vb.diplomaplanservice.entity.LlmCallStatus;
+import by.vb.diplomaplanservice.entity.LlmCallType;
+import by.vb.diplomaplanservice.entity.LlmProvider;
+import by.vb.diplomaplanservice.entity.PlanFailureReason;
 import by.vb.diplomaplanservice.exception.LlmException;
 import by.vb.diplomaplanservice.service.LlmJournalService;
 import com.networknt.schema.Error;

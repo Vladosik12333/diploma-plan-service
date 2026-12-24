@@ -1,4 +1,4 @@
-package by.vb.diplomaplanservice.dto.llm.response;
+package by.vb.diplomaplanservice.dto.llm;
 
 import by.vb.diplomaplanservice.constant.LlmSchemaConstants;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 
 @Builder
-public record LlmPlanScores(
+public record LlmPlanScoresResponse(
 	@JsonPropertyDescription("How well the places match the travellers' interests, from 1 (poor) to 5 (excellent)")
 	@Schema(minimum = LlmSchemaConstants.MIN_REVIEW_SCORE, maximum = LlmSchemaConstants.MAX_REVIEW_SCORE)
 	Integer preferenceFit,

@@ -2,9 +2,9 @@ package by.vb.diplomaplanservice.service.impl;
 
 import by.vb.diplomaplanservice.constant.PlanConstants;
 import by.vb.diplomaplanservice.entity.LlmJournal;
-import by.vb.diplomaplanservice.entity.enums.LlmCallStatus;
-import by.vb.diplomaplanservice.entity.enums.LlmCallType;
-import by.vb.diplomaplanservice.entity.enums.LlmProvider;
+import by.vb.diplomaplanservice.entity.LlmCallStatus;
+import by.vb.diplomaplanservice.entity.LlmCallType;
+import by.vb.diplomaplanservice.entity.LlmProvider;
 import by.vb.diplomaplanservice.repository.LlmJournalRepository;
 import by.vb.diplomaplanservice.service.LlmJournalService;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +15,6 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service

@@ -1,6 +1,5 @@
 package by.vb.diplomaplanservice.entity;
 
-import by.vb.diplomaplanservice.entity.enums.PlanPlaceSource;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;

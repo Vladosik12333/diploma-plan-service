@@ -5,7 +5,7 @@ import by.vb.diplomaplanservice.dto.ItemIssue;
 import by.vb.diplomaplanservice.dto.OptimizationContext;
 import by.vb.diplomaplanservice.entity.PlanItem;
 import by.vb.diplomaplanservice.entity.PlanPlace;
-import by.vb.diplomaplanservice.entity.enums.PlanItemIssueType;
+import by.vb.diplomaplanservice.entity.PlanItemIssueType;
 import com.google.maps.places.v1.Place;
 
 import java.util.Optional;

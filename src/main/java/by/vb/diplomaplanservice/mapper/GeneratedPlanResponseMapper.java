@@ -2,7 +2,7 @@ package by.vb.diplomaplanservice.mapper;
 
 import by.vb.diplomaplanservice.dto.GeneratedPlanResponse;
 import by.vb.diplomaplanservice.entity.GeneratedPlan;
-import by.vb.diplomaplanservice.entity.enums.PlanVariantType;
+import by.vb.diplomaplanservice.entity.PlanVariantType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

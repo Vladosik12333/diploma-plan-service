@@ -1,8 +1,5 @@
 package by.vb.diplomaplanservice.entity;
 
-import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
-import by.vb.diplomaplanservice.entity.enums.LlmProvider;
-import by.vb.diplomaplanservice.entity.enums.PlanFailureReason;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;

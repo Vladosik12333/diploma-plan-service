@@ -1,9 +1,9 @@
 package by.vb.diplomaplanservice.service.impl;
 
-import by.vb.diplomaplanservice.dto.llm.response.LlmPlanScores;
+import by.vb.diplomaplanservice.dto.llm.LlmPlanScoresResponse;
 import by.vb.diplomaplanservice.entity.PlanReview;
 import by.vb.diplomaplanservice.entity.PlanVariant;
-import by.vb.diplomaplanservice.entity.enums.LlmProvider;
+import by.vb.diplomaplanservice.entity.LlmProvider;
 import by.vb.diplomaplanservice.repository.PlanReviewRepository;
 import by.vb.diplomaplanservice.service.PlanReviewService;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +21,7 @@ public class PlanReviewServiceImpl implements PlanReviewService {
 
 	@Override
 	@Transactional
-	public PlanReview create(final PlanVariant planVariant, final String model, final LlmPlanScores scores) {
+	public PlanReview create(final PlanVariant planVariant, final String model, final LlmPlanScoresResponse scores) {
 		final PlanReview review = new PlanReview();
 
 		review.setPlanVariant(planVariant);

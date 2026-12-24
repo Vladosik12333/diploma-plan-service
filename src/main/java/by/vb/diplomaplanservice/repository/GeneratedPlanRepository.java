@@ -1,7 +1,7 @@
 package by.vb.diplomaplanservice.repository;
 
 import by.vb.diplomaplanservice.entity.GeneratedPlan;
-import by.vb.diplomaplanservice.entity.enums.GenerationStatus;
+import by.vb.diplomaplanservice.entity.GenerationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;

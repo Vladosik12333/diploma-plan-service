@@ -1,6 +1,6 @@
 package by.vb.diplomaplanservice.dto;
 
-import by.vb.diplomaplanservice.entity.enums.LlmProvider;
+import by.vb.diplomaplanservice.entity.LlmProvider;
 import lombok.Builder;
 
 @Builder

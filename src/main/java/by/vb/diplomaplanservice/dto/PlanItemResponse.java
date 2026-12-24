@@ -1,7 +1,7 @@
 package by.vb.diplomaplanservice.dto;
 
-import by.vb.diplomaplanservice.entity.enums.PlanItemIssueType;
-import by.vb.diplomaplanservice.entity.enums.PlanPlaceSource;
+import by.vb.diplomaplanservice.entity.PlanItemIssueType;
+import by.vb.diplomaplanservice.entity.PlanPlaceSource;
 
 import java.time.LocalDate;
 import java.time.LocalTime;

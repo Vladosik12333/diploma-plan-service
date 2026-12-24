@@ -1,6 +1,6 @@
 package by.vb.diplomaplanservice.service.impl;
 
-import by.vb.diplomaplanservice.dto.llm.response.LlmPlan;
+import by.vb.diplomaplanservice.dto.llm.LlmPlanResponse;
 import by.vb.diplomaplanservice.entity.PlanItem;
 import by.vb.diplomaplanservice.service.PlanItemService;
 import by.vb.diplomaplanservice.service.PlanPlaceService;
@@ -18,7 +18,7 @@ public class PlanItemServiceImpl implements PlanItemService {
 
 	@Override
 	@Transactional
-	public List<PlanItem> buildItems(final Long planId, final LlmPlan llmPlan) {
+	public List<PlanItem> buildItems(final Long planId, final LlmPlanResponse llmPlan) {
 		return llmPlan.days()
 				.stream()
 				.flatMap(day -> day.items().stream().map(llmItem -> PlanItem.builder()
