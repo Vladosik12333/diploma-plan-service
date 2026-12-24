@@ -45,6 +45,9 @@ public class PlanItem {
 	@Column(name = "end_time")
 	private LocalTime endTime;
 
+	@Column(name = "travel_minutes")
+	private Integer travelMinutes;
+
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
@@ -58,11 +61,12 @@ public class PlanItem {
 
 	@Builder(toBuilder = true)
 	public PlanItem(final PlanPlace place, final LocalDate dayDate, final LocalTime startTime,
-			final LocalTime endTime) {
+			final LocalTime endTime, final Integer travelMinutes) {
 		this.place = place;
 		this.dayDate = dayDate;
 		this.startTime = startTime;
 		this.endTime = endTime;
+		this.travelMinutes = travelMinutes;
 	}
 
 	public void addIssue(final PlanItemIssue issue) {

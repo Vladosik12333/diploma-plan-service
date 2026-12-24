@@ -22,6 +22,12 @@ public class PlanItemResponseMapper implements Mapper<PlanItem, PlanItemResponse
 	public PlanItemResponse mapTo(final PlanItem entity, final PlanItem previous) {
 		final PlanPlace place = entity.getPlace();
 
+		final Integer gapMinutes = Optional.ofNullable(previous)
+				.map(p -> minutesBetween(p.getEndTime(), entity.getStartTime()))
+				.orElse(null);
+
+		final Integer travelMinutes = entity.getTravelMinutes();
+
 		return PlanItemResponse.builder()
 				.id(entity.getId())
 				.placeId(place.getId())
@@ -33,7 +39,8 @@ public class PlanItemResponseMapper implements Mapper<PlanItem, PlanItemResponse
 				.startTime(entity.getStartTime())
 				.endTime(entity.getEndTime())
 				.durationMinutes(minutesBetween(entity.getStartTime(), entity.getEndTime()))
-				.travelMinutes(Optional.ofNullable(previous).map(p -> minutesBetween(p.getEndTime(), entity.getStartTime())).orElse(null))
+				.travelMinutes(travelMinutes == null ? gapMinutes : travelMinutes)
+				.freeMinutes(travelMinutes == null || gapMinutes == null ? null : gapMinutes - travelMinutes)
 				.issues(entity.getIssues().stream().map(planItemIssueMapper::mapTo).toList())
 				.build();
 	}

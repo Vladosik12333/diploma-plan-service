@@ -12,7 +12,6 @@ import by.vb.diplomaplanservice.service.PlanScheduler;
 import by.vb.diplomaplanservice.util.OpeningHoursUtils;
 import by.vb.diplomaplanservice.util.TravelTimeUtils;
 import com.google.maps.places.v1.Place;
-import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -22,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 @Component
 public class PlanSchedulerImpl implements PlanScheduler {
@@ -50,8 +50,9 @@ public class PlanSchedulerImpl implements PlanScheduler {
 					available, travelMode);
 
 			for (final GroundedPlace candidate : candidates) {
-				final Optional<LocalTime> start = findStart(candidate.place(), item, cursor,
-						previousPlace, travelMode);
+				final int travelMinutes = TravelTimeUtils.estimateMinutes(previousPlace, candidate.place(),
+						travelMode);
+				final Optional<LocalTime> start = findStart(candidate.place(), item, cursor, travelMinutes);
 
 				if (start.isPresent()) {
 					final LocalTime endTime = start.get()
@@ -63,6 +64,7 @@ public class PlanSchedulerImpl implements PlanScheduler {
 							.place(candidate.planPlace())
 							.startTime(start.get())
 							.endTime(endTime)
+							.travelMinutes(previousPlace == null ? null : travelMinutes)
 							.build());
 
 					cursor = endTime;
@@ -126,11 +128,9 @@ public class PlanSchedulerImpl implements PlanScheduler {
 
 	private Optional<LocalTime> findStart(
 			final Place place, final PlanItem item,
-			final LocalTime cursor, final Place previousPlace,
-			final TravelMode travelMode
+			final LocalTime cursor, final int travelMinutes
 	) {
-		final LocalTime arrivalAt = cursor.plusMinutes(
-				TravelTimeUtils.estimateMinutes(previousPlace, place, travelMode));
+		final LocalTime arrivalAt = cursor.plusMinutes(travelMinutes);
 
 		// Travel goes past midnight
 		if (arrivalAt.isBefore(cursor)) {
@@ -138,17 +138,19 @@ public class PlanSchedulerImpl implements PlanScheduler {
 		}
 
 		final Duration duration = Duration.between(item.getStartTime(), item.getEndTime());
-		final LocalTime latestStart = ObjectUtils.min(PlanConstants.DAY_END.minus(duration),
-				item.getStartTime().plusMinutes(PlanConstants.MAX_SHIFT_MINUTES));
+		final LocalTime latestStart = PlanConstants.DAY_END.minus(duration);
 
-		LocalTime start = item.getStartTime().isBefore(arrivalAt) ? arrivalAt : item.getStartTime();
+		for (int offset = 0; offset <= PlanConstants.DAY_DURATION_MINUTES; offset += PlanConstants.SCHEDULE_STEP_MINUTES) {
+			final Optional<LocalTime> start = Stream.of(-offset, offset)
+					.distinct()
+					.map(item.getStartTime()::plusMinutes)
+					.filter(time -> !time.isBefore(arrivalAt) && !time.isAfter(latestStart)
+							&& OpeningHoursUtils.isOpen(place, item.getDayDate(), time, time.plus(duration)))
+					.findFirst();
 
-		while (!start.isAfter(latestStart)) {
-			if (OpeningHoursUtils.isOpen(place, item.getDayDate(), start, start.plus(duration))) {
-				return Optional.of(start);
+			if (start.isPresent()) {
+				return start;
 			}
-
-			start = start.plusMinutes(PlanConstants.SCHEDULE_STEP_MINUTES);
 		}
 
 		return Optional.empty();

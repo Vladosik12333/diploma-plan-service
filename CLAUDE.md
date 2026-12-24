@@ -76,12 +76,15 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   picks it). Owned by
   `generated_plan_id` so places cascade with the plan.
 - `plan_variants`: INITIAL and OPTIMIZED, both stored in full (unchanged OPTIMIZED rows are intended).
-- `plan_items`: schedule only: `plan_place_id`, day, start/end time.
-  Only the times are stored; everything else is derived: duration `end - start`, order by `start_time` (ties by
-  `id`), planned travel gap `next.start - prev.end`. The API returns items sorted
-  (`PlanVariantResponseMapper`) with `durationMinutes` and `travelMinutes` (gap since the previous item of the same
-  day; null for the first one, negative on overlap) computed in `PlanItemResponseMapper`. Real travel time comes from routing in the optimizer and
-  is not stored (Google ToS). The LLM does not send duration or position either.
+- `plan_items`: schedule only: `plan_place_id`, day, start/end time, and `travel_minutes` (migration `013`): the
+  scheduler's estimate from the previous stop of the day, OPTIMIZED only (null for the first stop and for INITIAL; our
+  own geodesic estimate, not Google data). Everything else is derived: duration `end - start`, order by `start_time`
+  (ties by `id`), gap `next.start - prev.end`. The API returns items sorted (`PlanVariantResponseMapper`) with
+  `durationMinutes`, `travelMinutes` and `freeMinutes` from `PlanItemResponseMapper` (both null for the first item of a
+  day): OPTIMIZED sends the stored estimate and `gap - travel` as free time (e.g. the slot of a dropped stop); INITIAL
+  sends the gap as travel (the LLM's planned travel, negative on overlap; wrong ones carry `NOT_ENOUGH_TRAVEL_TIME`)
+  and no free time. The client only prints them. The LLM does not
+  send duration or position.
 - `plan_item_issues`: `(plan_item_id, type)`, filled by the optimizer's rules for INITIAL items only (the chain
   runs once; OPTIMIZED items carry no issues). No resolution column;
   moved/retimed/dropped are derived by joining variants on `plan_place_id`.
@@ -186,11 +189,12 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   substitutes: food only for food (Google `types` contain `FOOD_TYPE` = `food`), same `primaryType` first, then
   nearest to the item's place. A `NOT_FOUND` item has no Google place, so it gets all substitutes, nearest to the
   previous stop first. The first candidate that fits takes the slot; otherwise the item is dropped (the cursor
-  does not move, so the next items keep their times). Fits = the first start from the later of the INITIAL
-  start and the arrival (cursor + estimated travel time; a wrap past midnight rejects the candidate), searched
-  forward only in `SCHEDULE_STEP_MINUTES` = 5, that ends by `DAY_END`, starts at most `MAX_SHIFT_MINUTES` = 60
-  after the INITIAL start (one delay drops a stop instead of shifting the rest of the day) and is within the
-  place's opening hours. A substitute takes the replaced item's duration. Items without issues keep their time
+  does not move, so the next items keep their times). Fits = the start closest to the INITIAL start (offsets 0,
+  -5, +5, -10, … in `SCHEDULE_STEP_MINUTES` = 5, earlier first on a tie, no shift limit: the window is the whole day)
+  that is not before the arrival (cursor + estimated travel time; a wrap past midnight rejects the candidate), ends by
+  `DAY_END` and is within the place's opening hours. Moving earlier uses slack the LLM left before the visit (e.g. a
+  place closing before its INITIAL visit ends); without a limit, one long delay pushes the rest of the day later
+  (`MAX_SHIFT_MINUTES` = 60 was removed by decision). A substitute takes the replaced item's duration. Items without issues keep their time
   unless an earlier change pushes them later. See "Limitations and future work".
 
 ## Limitations and future work
@@ -200,8 +204,7 @@ Known simplifications, kept for the thesis text; candidates for future work.
 - Paper differences: no swaps of activities across days (the paper's stage 2); greedy first-fit per day instead
   of the paper's optimal scheduling of activity subsets; items never change day or order, earlier items and days
   take the nearest substitutes first.
-- Visits never move earlier, so a place closing before its INITIAL visit ends is replaced or dropped even when
-  slack before it would allow keeping it.
+- Visits may shift by any amount within the day, so one long delay can push all later stops of the day.
 - Gaps the LLM left itself are not filled, and the slot of a dropped item stays empty (possible `LONG_GAP` rule
   filled with substitutes, never by shifting the next items).
 - Items outside `DAY_START`–`DAY_END` (08:00–20:00) are moved or dropped even without an issue (the prompt allows
@@ -217,6 +220,8 @@ Known simplifications, kept for the thesis text; candidates for future work.
   whose slot an OPTIMIZED item fills), the change type and the dropped INITIAL items computed in the response
   mapper; the client only displays them (no diffing by `placeId` in the UI, by decision). Also gives per-plan change
   counts for the thesis.
+- An item ending before it starts (e.g. one crossing midnight) is not detected: JSON Schema cannot compare two
+  fields, and a check was left out to keep the scope small. The scheduler can then place stops out of order.
 - Opening-hours check ignores holidays; `NOT_ENOUGH_TRAVEL_TIME` counts are a lower bound (one issue per item);
   name-mismatched Google matches are not checked.
 
@@ -260,8 +265,8 @@ response also returns `finishedAt` (`updated_at`, once final; nothing updates a 
       client is dropped for now.
 8. Human feedback loop (HITL): revise an existing plan with the user's feedback. Not part of the evals. First:
    a. Done: Rework exceptions: classify failures where they happen (`PlanGenerationException` hierarchy).
-   b. Scheduler: a dropped item leaves an empty slot, shown as travel ("3 h 30 min by public transport" for a
-      ~20 min trip).
+   b. Done: A dropped item's empty slot was shown as travel; the scheduler now stores its travel estimate and the
+      client shows the rest of the gap as free time.
 9. Auth service: authentication via the gateway. No user features (trip members, sharing) for now.
 10. Notifications service with Kafka: emails on plan events.
 11. Unit tests and evals in this repo (running the pipeline on test trips and exporting the results), with

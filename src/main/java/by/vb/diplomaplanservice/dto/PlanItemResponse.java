@@ -21,6 +21,7 @@ public record PlanItemResponse(
 	LocalTime endTime,
 	Integer durationMinutes,
 	Integer travelMinutes,
+	Integer freeMinutes,
 	List<PlanItemIssueType> issues
 ) {
 }
