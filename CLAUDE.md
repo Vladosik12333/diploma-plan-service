@@ -187,8 +187,9 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   distance (GeographicLib `Geodesic.WGS84`) × `TRAVEL_DETOUR_FACTOR` 1.3 ÷ speed per mode (constants in
   `TravelConstants`, checked against published figures: detour factor ~1.2–1.34 in European cities, walking 4.5 km/h
   (design standard 4.3–4.5), transit 20 km/h + 10 min wait (~8–12 km/h door to door, Swiss cities 8.3), car 20 km/h
-  (TomTom city rush hour ~13–23) + `CAR_PARKING_MINUTES` 5). No `min(walk, mode)` by decision: the UI labels the
-  time with the trip's mode, so short transit/car hops are overestimated (e.g. 500 m by transit = 12 min, walking 9). Computed where needed from the context's travel mode (`NotEnoughTravelTimeHandler`, the
+  (TomTom city rush hour ~13–23) + `CAR_PARKING_MINUTES` 5). Transit and car take `min(walking, mode)`, so short hops
+  are walked (e.g. 500 m by transit = 9 min walking, not 12); the UI labels travel neutrally ("to the next stop"),
+  not with the trip's mode, so the chosen mode is not stored. Computed where needed from the context's travel mode (`NotEnoughTravelTimeHandler`, the
   scheduler). Places without a location get no travel time. A thesis limitation (straight-line estimate); real
   Routes times may be used later for evaluation only.
 - 4d scheduler: `service/impl/PlanSchedulerImpl`, own code, no library (decided after trying and removing

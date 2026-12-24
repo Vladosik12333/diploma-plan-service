@@ -18,12 +18,16 @@ public class TravelTimeUtils {
 				from.getLocation().getLongitude(), to.getLocation().getLatitude(), to.getLocation().getLongitude(),
 				GeodesicMask.DISTANCE).s12 / 1000 * TravelConstants.TRAVEL_DETOUR_FACTOR;
 
+		final int walkMinutes = (int) Math.ceil(kilometers / TravelConstants.WALK_SPEED_KMH * 60);
+
 		return switch (travelMode) {
-			case WALK -> (int) Math.ceil(kilometers / TravelConstants.WALK_SPEED_KMH * 60);
-			case PUBLIC_TRANSPORT -> (int) Math.ceil(kilometers / TravelConstants.TRANSIT_SPEED_KMH * 60)
-					+ TravelConstants.TRANSIT_WAIT_MINUTES;
-			case CAR -> (int) Math.ceil(kilometers / TravelConstants.CAR_SPEED_KMH * 60)
-					+ TravelConstants.CAR_PARKING_MINUTES;
+			case WALK -> walkMinutes;
+			case PUBLIC_TRANSPORT -> Math.min(walkMinutes,
+					(int) Math.ceil(kilometers / TravelConstants.TRANSIT_SPEED_KMH * 60)
+							+ TravelConstants.TRANSIT_WAIT_MINUTES);
+			case CAR -> Math.min(walkMinutes,
+					(int) Math.ceil(kilometers / TravelConstants.CAR_SPEED_KMH * 60)
+							+ TravelConstants.CAR_PARKING_MINUTES);
 		};
 	}
 }
