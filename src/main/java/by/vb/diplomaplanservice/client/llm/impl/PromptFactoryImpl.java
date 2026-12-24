@@ -1,7 +1,7 @@
 package by.vb.diplomaplanservice.client.llm.impl;
 
 import by.vb.diplomaplanservice.client.llm.PromptFactory;
-import by.vb.diplomaplanservice.constant.PlanConstants;
+import by.vb.diplomaplanservice.constant.ScheduleConstants;
 import by.vb.diplomaplanservice.dto.trip.TripResponse;
 import by.vb.diplomaplanservice.entity.PlanVariant;
 import org.springframework.ai.chat.messages.Message;
@@ -44,7 +44,7 @@ public class PromptFactoryImpl implements PromptFactory {
 
 	private String renderPlan(final PlanVariant variant) {
 		return variant.getItems().stream()
-				.sorted(PlanConstants.ITEM_ORDER)
+				.sorted(ScheduleConstants.ITEM_ORDER)
 				.map(item -> "- " + item.getDayDate() + " " + item.getStartTime() + "-" + item.getEndTime() + " "
 						+ item.getPlace().getName() + item.getIssues().stream()
 						.map(issue -> " [" + issue.getType() + "]")

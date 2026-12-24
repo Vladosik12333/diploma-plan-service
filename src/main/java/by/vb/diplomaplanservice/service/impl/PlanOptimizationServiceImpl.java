@@ -1,6 +1,6 @@
 package by.vb.diplomaplanservice.service.impl;
 
-import by.vb.diplomaplanservice.constant.PlanConstants;
+import by.vb.diplomaplanservice.constant.ScheduleConstants;
 import by.vb.diplomaplanservice.dto.GroundedPlace;
 import by.vb.diplomaplanservice.dto.trip.TravelMode;
 import by.vb.diplomaplanservice.entity.PlanItem;
@@ -36,7 +36,7 @@ public class PlanOptimizationServiceImpl implements PlanOptimizationService {
 		final Long planId = initialPlan.getGeneratedPlan().getId();
 		final List<PlanItem> items = initialPlan.getItems()
 				.stream()
-				.sorted(PlanConstants.ITEM_ORDER)
+				.sorted(ScheduleConstants.ITEM_ORDER)
 				.toList();
 
 		final OptimizationContext context = OptimizationContext.builder()

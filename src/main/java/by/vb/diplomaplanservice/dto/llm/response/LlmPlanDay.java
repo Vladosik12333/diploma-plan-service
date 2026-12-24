@@ -1,6 +1,6 @@
 package by.vb.diplomaplanservice.dto.llm.response;
 
-import by.vb.diplomaplanservice.constant.PlanConstants;
+import by.vb.diplomaplanservice.constant.LlmSchemaConstants;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 
@@ -13,7 +13,7 @@ public record LlmPlanDay(
 	@JsonPropertyDescription("Date in ISO format yyyy-MM-dd")
 	LocalDate date,
 	@JsonPropertyDescription("Activities of the day, in visiting order")
-	@ArraySchema(minItems = PlanConstants.MIN_DAY_ITEMS)
+	@ArraySchema(minItems = LlmSchemaConstants.MIN_DAY_ITEMS)
 	List<LlmPlanItem> items
 ) {
 }

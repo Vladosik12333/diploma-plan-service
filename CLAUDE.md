@@ -34,7 +34,9 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 - Service impls: class-level `@Transactional(readOnly = true)`, `@Transactional` on writing methods.
 - Mappers implement `Mapper<S, T>` (`mapTo`). Responses are wrapped in `BasicResponse(data, StringUtils.EMPTY,
   true)`. HTTP errors are `ApiException(HttpStatus, message)`.
-- Constants in `constant/*Constants`. Annotation values need compile-time constants of the right type.
+- Constants in `constant/*Constants`, one class per area: `LlmSchemaConstants` (LLM response rules used in
+  annotations), `ScheduleConstants` (day window, step, `ITEM_ORDER`), `TravelConstants` (travel estimate),
+  `PlacesConstants` (Google Places), `PlanConstants` (executor, journal). Annotation values need compile-time constants of the right type.
 - Logs: `"Did something. key={}, key={}"`.
 
 ## Architecture
@@ -177,7 +179,10 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
 - 4c travel times are estimated, not fetched (decided: the Routes API was tried and removed as too heavy:
   matrix limits, substitutes, costs). `util/TravelTimeUtils.estimateMinutes(from, to, travelMode)`: geodesic
   distance (GeographicLib `Geodesic.WGS84`) × `TRAVEL_DETOUR_FACTOR` 1.3 ÷ speed per mode (constants in
-  `PlanConstants`). Computed where needed from the context's travel mode (`NotEnoughTravelTimeHandler`, the
+  `TravelConstants`, checked against published figures: detour factor ~1.2–1.34 in European cities, walking 4.5 km/h
+  (design standard 4.3–4.5), transit 20 km/h + 10 min wait (~8–12 km/h door to door, Swiss cities 8.3), car 20 km/h
+  (TomTom city rush hour ~13–23) + `CAR_PARKING_MINUTES` 5). No `min(walk, mode)` by decision: the UI labels the
+  time with the trip's mode, so short transit/car hops are overestimated (e.g. 500 m by transit = 12 min, walking 9). Computed where needed from the context's travel mode (`NotEnoughTravelTimeHandler`, the
   scheduler). Places without a location get no travel time. A thesis limitation (straight-line estimate); real
   Routes times may be used later for evaluation only.
 - 4d scheduler: `service/impl/PlanSchedulerImpl`, own code, no library (decided after trying and removing

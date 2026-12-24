@@ -1,7 +1,7 @@
 package by.vb.diplomaplanservice.service.impl;
 
 import by.vb.diplomaplanservice.constant.PlacesConstants;
-import by.vb.diplomaplanservice.constant.PlanConstants;
+import by.vb.diplomaplanservice.constant.ScheduleConstants;
 import by.vb.diplomaplanservice.dto.GroundedPlace;
 import by.vb.diplomaplanservice.dto.ItemIssue;
 import by.vb.diplomaplanservice.dto.trip.TravelMode;
@@ -35,13 +35,13 @@ public class PlanSchedulerImpl implements PlanScheduler {
 		final List<PlanItem> scheduled = new ArrayList<>();
 
 		LocalDate day = null;
-		LocalTime cursor = PlanConstants.DAY_START;
+		LocalTime cursor = ScheduleConstants.DAY_START;
 		Place previousPlace = null;
 
 		for (final PlanItem item : initialItems) {
 			if (!item.getDayDate().equals(day)) {
 				day = item.getDayDate();
-				cursor = PlanConstants.DAY_START;
+				cursor = ScheduleConstants.DAY_START;
 				previousPlace = null;
 			}
 
@@ -138,9 +138,9 @@ public class PlanSchedulerImpl implements PlanScheduler {
 		}
 
 		final Duration duration = Duration.between(item.getStartTime(), item.getEndTime());
-		final LocalTime latestStart = PlanConstants.DAY_END.minus(duration);
+		final LocalTime latestStart = ScheduleConstants.DAY_END.minus(duration);
 
-		for (int offset = 0; offset <= PlanConstants.DAY_DURATION_MINUTES; offset += PlanConstants.SCHEDULE_STEP_MINUTES) {
+		for (int offset = 0; offset <= ScheduleConstants.DAY_DURATION_MINUTES; offset += ScheduleConstants.SCHEDULE_STEP_MINUTES) {
 			final Optional<LocalTime> start = Stream.of(-offset, offset)
 					.distinct()
 					.map(item.getStartTime()::plusMinutes)

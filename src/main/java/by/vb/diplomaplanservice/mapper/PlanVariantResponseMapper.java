@@ -1,6 +1,6 @@
 package by.vb.diplomaplanservice.mapper;
 
-import by.vb.diplomaplanservice.constant.PlanConstants;
+import by.vb.diplomaplanservice.constant.ScheduleConstants;
 import by.vb.diplomaplanservice.dto.PlanItemResponse;
 import by.vb.diplomaplanservice.dto.PlanVariantResponse;
 import by.vb.diplomaplanservice.entity.PlanItem;
@@ -20,7 +20,7 @@ public class PlanVariantResponseMapper implements Mapper<PlanVariant, PlanVarian
 
 	@Override
 	public PlanVariantResponse mapTo(final PlanVariant entity) {
-		final List<PlanItem> items = entity.getItems().stream().sorted(PlanConstants.ITEM_ORDER).toList();
+		final List<PlanItem> items = entity.getItems().stream().sorted(ScheduleConstants.ITEM_ORDER).toList();
 		final List<PlanItemResponse> itemResponses = new ArrayList<>();
 
 		for (int i = 0; i < items.size(); i++) {
