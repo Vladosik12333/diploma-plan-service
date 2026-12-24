@@ -88,8 +88,14 @@ Sibling repos in `../`: `diploma-trip-service` (trips, GeoNames cities; this ser
   and no free time. The client only prints them. The LLM does not
   send duration or position.
 - `plan_item_issues`: `(plan_item_id, type)`, filled by the optimizer's rules for INITIAL items only (the chain
-  runs once; OPTIMIZED items carry no issues). No resolution column;
-  moved/retimed/dropped are derived by joining variants on `plan_place_id`.
+  runs once; OPTIMIZED items carry no issues). No resolution column: issues and changes are not one to one (an
+  item without an issue can be pushed later).
+- `plan_items.change_type` (migration `014`, nullable, at most one per item): what the scheduler did. `RETIMED`
+  (same place, other start) and `REPLACED` (a substitute took the slot) on OPTIMIZED items, set when the scheduler
+  builds them; `DROPPED` on the INITIAL item that got no slot, saved by the scheduler itself via
+  `PlanItemService.updateChangeType` (inside `optimize`'s transaction). Kept items stay null. A column, not a table
+  like issues, because it is one to one. No pairing of a substitute with the item it replaced is stored. The API
+  returns it as `change`; also gives per-plan change counts for the thesis.
 - Not stored, by decision: place category (LLM guess; real types come from grounding), coordinates, address,
   opening hours, prices (Google Maps ToS allows storing only `place_id`). The LLM does not estimate costs either
   (a guess).
@@ -220,11 +226,8 @@ Known simplifications, kept for the thesis text; candidates for future work.
 - No food check for `NOT_FOUND` items (no Google types); food detection relies on Google's generic `food` type.
 - Substitutes only from category search (trip interests, plus restaurants when meals are planned); the judge sees
   them by name only.
-- The UI does not show what changed between the variants (kept/retimed/replaced/dropped), and
-  by decision not even substitutes (`source` is in the response, unused by the client), so it shows no partial trace. Planned: a nullable `plan_items.initial_plan_item_id` set by the scheduler (the INITIAL item
-  whose slot an OPTIMIZED item fills), the change type and the dropped INITIAL items computed in the response
-  mapper; the client only displays them (no diffing by `placeId` in the UI, by decision). Also gives per-plan change
-  counts for the thesis.
+- Changes between the variants are tags only (`change_type`): the UI does not show which INITIAL item a substitute
+  replaced, and a dropped stop is tagged on the INITIAL side, not shown in the OPTIMIZED timeline.
 - An item ending before it starts (e.g. one crossing midnight) is not detected: JSON Schema cannot compare two
   fields, and a check was left out to keep the scope small. The scheduler can then place stops out of order.
 - Opening-hours check ignores holidays; `NOT_ENOUGH_TRAVEL_TIME` counts are a lower bound (one issue per item);

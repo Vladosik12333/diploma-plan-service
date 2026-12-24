@@ -16,4 +16,5 @@
     <include file="db/changelog/changes/011-add-plan-failure.sql"/>
     <include file="db/changelog/changes/012-plan-failure-reason-type.sql"/>
     <include file="db/changelog/changes/013-add-plan-item-travel-minutes.sql"/>
+    <include file="db/changelog/changes/014-add-plan-item-change-type.sql"/>
 </databaseChangeLog>

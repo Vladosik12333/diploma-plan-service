@@ -14,6 +14,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class PlanItemResponseMapper implements Mapper<PlanItem, PlanItemResponse> {
 	private final PlanItemIssueMapper planItemIssueMapper;
+
 	@Override
 	public PlanItemResponse mapTo(final PlanItem entity) {
 		return mapTo(entity, null);
@@ -40,8 +41,10 @@ public class PlanItemResponseMapper implements Mapper<PlanItem, PlanItemResponse
 				.endTime(entity.getEndTime())
 				.durationMinutes(minutesBetween(entity.getStartTime(), entity.getEndTime()))
 				.travelMinutes(travelMinutes == null ? gapMinutes : travelMinutes)
-				.freeMinutes(travelMinutes == null || gapMinutes == null ? null : gapMinutes - travelMinutes)
+				.freeMinutes(travelMinutes == null || gapMinutes == null ? null :
+						gapMinutes - travelMinutes)
 				.issues(entity.getIssues().stream().map(planItemIssueMapper::mapTo).toList())
+				.change(entity.getChangeType())
 				.build();
 	}
 

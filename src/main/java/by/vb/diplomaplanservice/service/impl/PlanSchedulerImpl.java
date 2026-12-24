@@ -6,12 +6,16 @@ import by.vb.diplomaplanservice.dto.GroundedPlace;
 import by.vb.diplomaplanservice.dto.ItemIssue;
 import by.vb.diplomaplanservice.dto.trip.TravelMode;
 import by.vb.diplomaplanservice.entity.PlanItem;
+import by.vb.diplomaplanservice.entity.PlanItemChangeType;
 import by.vb.diplomaplanservice.entity.PlanItemIssueSeverity;
 import by.vb.diplomaplanservice.entity.PlanItemIssueType;
+import by.vb.diplomaplanservice.entity.PlanPlaceSource;
+import by.vb.diplomaplanservice.service.PlanItemService;
 import by.vb.diplomaplanservice.service.PlanScheduler;
 import by.vb.diplomaplanservice.util.OpeningHoursUtils;
 import by.vb.diplomaplanservice.util.TravelTimeUtils;
 import com.google.maps.places.v1.Place;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -24,7 +28,10 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 @Component
+@RequiredArgsConstructor
 public class PlanSchedulerImpl implements PlanScheduler {
+	private final PlanItemService planItemService;
+
 	@Override
 	public List<PlanItem> schedule(
 			final List<PlanItem> initialItems, final List<ItemIssue> issues,
@@ -49,6 +56,8 @@ public class PlanSchedulerImpl implements PlanScheduler {
 					groundedPlaces,
 					available, travelMode);
 
+			boolean placed = false;
+
 			for (final GroundedPlace candidate : candidates) {
 				final int travelMinutes = TravelTimeUtils.estimateMinutes(previousPlace, candidate.place(),
 						travelMode);
@@ -65,12 +74,20 @@ public class PlanSchedulerImpl implements PlanScheduler {
 							.startTime(start.get())
 							.endTime(endTime)
 							.travelMinutes(previousPlace == null ? null : travelMinutes)
+							.changeType(candidate.planPlace().getSource() == PlanPlaceSource.SEARCH
+									? PlanItemChangeType.REPLACED
+									: start.get().equals(item.getStartTime()) ? null : PlanItemChangeType.RETIMED)
 							.build());
 
 					cursor = endTime;
 					previousPlace = candidate.place();
+					placed = true;
 					break;
 				}
+			}
+
+			if (!placed) {
+				planItemService.updateChangeType(item.getId(), PlanItemChangeType.DROPPED);
 			}
 		}
 

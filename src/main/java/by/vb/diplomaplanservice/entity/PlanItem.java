@@ -48,6 +48,10 @@ public class PlanItem {
 	@Column(name = "travel_minutes")
 	private Integer travelMinutes;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "change_type", length = 30)
+	private PlanItemChangeType changeType;
+
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
@@ -61,12 +65,13 @@ public class PlanItem {
 
 	@Builder(toBuilder = true)
 	public PlanItem(final PlanPlace place, final LocalDate dayDate, final LocalTime startTime,
-			final LocalTime endTime, final Integer travelMinutes) {
+			final LocalTime endTime, final Integer travelMinutes, final PlanItemChangeType changeType) {
 		this.place = place;
 		this.dayDate = dayDate;
 		this.startTime = startTime;
 		this.endTime = endTime;
 		this.travelMinutes = travelMinutes;
+		this.changeType = changeType;
 	}
 
 	public void addIssue(final PlanItemIssue issue) {

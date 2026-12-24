@@ -1,8 +1,7 @@
 package by.vb.diplomaplanservice.service;
 
 import by.vb.diplomaplanservice.dto.GroundedPlace;
-import by.vb.diplomaplanservice.dto.ItemIssue;
-import by.vb.diplomaplanservice.dto.trip.TravelMode;
+import by.vb.diplomaplanservice.dto.ItemIssue;import by.vb.diplomaplanservice.dto.trip.TravelMode;
 import by.vb.diplomaplanservice.entity.PlanItem;
 
 import java.util.List;

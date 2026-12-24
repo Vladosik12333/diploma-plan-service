@@ -1,5 +1,6 @@
 package by.vb.diplomaplanservice.dto;
 
+import by.vb.diplomaplanservice.entity.PlanItemChangeType;
 import by.vb.diplomaplanservice.entity.PlanItemIssueType;
 import by.vb.diplomaplanservice.entity.PlanPlaceSource;
 
@@ -22,6 +23,7 @@ public record PlanItemResponse(
 	Integer durationMinutes,
 	Integer travelMinutes,
 	Integer freeMinutes,
-	List<PlanItemIssueType> issues
+	List<PlanItemIssueType> issues,
+	PlanItemChangeType change
 ) {
 }
